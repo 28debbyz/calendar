@@ -12,8 +12,8 @@ const fW=F({weekday:'short'}),fWL=F({weekday:'long'}),fMY=F({month:'long',year:'
 const fT=t=>fT0(t).replace(/:00(?=\s?[ap])/i,'');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('cal.'+k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('cal.'+k,JSON.stringify(v))}catch{}};
 
-const DEF={name:'Shared calendar',tz:'',weekStart:0,cats:['General','Meetings','Social','Deadlines','Travel','Holidays']};
-let set={...DEF},evs=new Map,canEdit=false,view='',cur=0,query='',db=null,ready=false,live=false,trouble='',drag=null,auth=null,who=null,role='',people=[],hidden=new Set(load('hidden',[])),fresh=new Map,dlg=null,scrollY=null;
+const DEF={name:'Shared calendar',tz:'',weekStart:0,cats:['General','Meetings','Performances','Activities','Holidays']};
+let set={...DEF},evs=new Map,canEdit=false,view='',cur=0,code='',query='',db=null,ready=false,live=false,trouble='',drag=null,auth=null,who=null,role='',people=[],hidden=new Set(load('hidden',[])),fresh=new Map,dlg=null,scrollY=null;
 const VIEWS=['day','week','month','list','display'];
 
 function now(){
@@ -28,7 +28,7 @@ function norm(id,d){
   if(!d||!RE.test(d.start)||isNaN(parse(d.start)))return null;
   const kind=d.kind==='reminder'?'reminder':'event',end=RE.test(d.end)&&parse(d.end)>=parse(d.start)?d.end:d.start;
   const days=a=>Array.isArray(a)?a.filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)):[];
-  return{id,kind,title:String(d.title||'Untitled'),start:d.start,end:kind==='reminder'?d.start:end,allDay:kind==='event'&&d.allDay===true,cat:[0,1,2,3,4,5].includes(d.cat)?d.cat:0,place:String(d.place||''),notes:String(d.notes||''),repeat:REP.includes(d.repeat)?d.repeat:'none',until:/^\d{4}-\d\d-\d\d$/.test(d.until)?d.until:'',ex:days(d.ex),done:days(d.done),alert:Number.isInteger(d.alert)?d.alert:-1};
+  return{id,kind,title:String(d.title||'Untitled'),start:d.start,end:kind==='reminder'?d.start:end,allDay:kind==='event'&&d.allDay===true,cat:[0,1,2,3,4].includes(d.cat)?d.cat:0,place:String(d.place||''),notes:String(d.notes||''),repeat:REP.includes(d.repeat)?d.repeat:'none',until:/^\d{4}-\d\d-\d\d$/.test(d.until)?d.until:'',ex:days(d.ex),done:days(d.done),alert:Number.isInteger(d.alert)?d.alert:-1};
 }
 const bare=({id,...d})=>d;
 
@@ -98,7 +98,7 @@ function searchView(){
 function wallView(){
   const t=now(),d=day(t),L=span(d,d+D,true).filter(o=>!o.done&&(o.ev.kind==='reminder'?o.s>t-30*MIN:o.e>t)),tag=o=>{const f=fresh.get(o.ev.id);return f&&f.till>Date.now()?f.word:''};
   const on=o=>o.ev.kind==='event'&&!o.ev.allDay&&o.s<=t&&o.e>t;
-  $('wall').innerHTML=`<div class="leaf"><div class="wd">${fWL(d)}</div><div class="big num">${fN(d)}</div><div class="mo">${fMY(d)}</div><div class="clk num">${fT0(t)}</div><div class="nm">${esc(set.name)}${trouble?`<br>${esc(trouble)}`:''}</div><nav><button data-v="${innerWidth<760?'list':'week'}">Open calendar</button><button id="full">Full screen</button>${who?'':'<button data-auth>Admin sign in</button>'}</nav></div>
+  $('wall').innerHTML=`<div class="leaf"><div class="wd">${fWL(d)}</div><div class="big num">${fN(d)}</div><div class="mo">${fMY(d)}</div><div class="clk num">${fT0(t)}</div><div class="nm">${esc(set.name)}${trouble?`<br>${esc(trouble)}`:''}</div><nav><button data-v="${innerWidth<760?'list':'week'}">Open calendar</button><button id="full">Full screen</button>${who?'':'<button data-auth>Sign in</button>'}</nav></div>
   <div class="sheet"><div class="tod"><h2>${L.length?'Today':ready?'Nothing more today':'Loading'}</h2><div class="rows">${L.map(o=>{const w=tag(o)||(on(o)?'Now':'');return`<div class="big-row ${cls(o)}${on(o)?' live':''}"><div class="t num">${o.ev.allDay?'All day':o.s<d?'Until '+fT(o.e):fT(o.s)}</div><div class="w"><i></i><div>${esc(o.ev.title)}<small>${esc([!o.ev.allDay&&o.e>o.s&&o.s>=d?'Until '+(o.e>d+D?fD(o.e)+', ':'')+fT(o.e):'',o.ev.place].filter(Boolean).join(', '))}</small></div></div>${w?`<span class="tag">${w}</span>`:''}</div>`}).join('')}</div></div>
   <div class="ahead">${[1,2,3,4,5].map(i=>{const x=d+i*D,l=span(x,x+D,true).filter(o=>!o.done);return`<section><h3><span class="num">${fN(x)}</span>${fWL(x)}</h3>${l.slice(0,l.length>3?2:3).map(o=>`<p class="c${o.ev.cat}">${o.ev.allDay||o.s<x?'':`<span>${fT(o.s)}</span> `}${esc(o.ev.title)}${tag(o)?` <b>(${tag(o).toLowerCase()})</b>`:''}</p>`).join('')}${l.length>3?`<p>${l.length-2} more</p>`:l.length?'':'<p><span>Nothing planned</span></p>'}</section>`}).join('')}</div></div>`;
   const r=$('wall').querySelector('.rows');let cut=0;
@@ -123,7 +123,7 @@ function period(){
   const a=view==='week'?weekOf(cur):day(cur),b=a+(view==='week'?6:29)*D;return`${fMD(a)} – ${fMD(b)}, ${new Date(b).getUTCFullYear()}`;
 }
 function render(){
-  if(drag||!view)return;
+  if(!code)return home();if(drag||!view)return;$('home').hidden=true;
   const wall=view==='display';document.body.classList.toggle('walling',wall);document.body.classList.toggle('can',canEdit);
   $('top').hidden=$('mid').hidden=wall;$('wall').hidden=!wall;note();
   $('new').hidden=$('prefs').hidden=!canEdit;$('name').textContent=document.title=set.name;const wait=people.filter(p=>p.role==='pending').length;$('acct').textContent=who?'Account'+(wait?` (${wait})`:''):'Sign in';awake(wall);
@@ -135,7 +135,7 @@ function render(){
   if(v.dataset.mode!==mode){v.dataset.mode=mode;v.scrollTop=/day|week/.test(mode)?(scrollY??Math.max(0,(Math.min(17,Math.max(8,new Date(now()).getUTCHours()))-1)*H())):0;scrollY=null}else v.scrollTop=y;
   if(fk)v.querySelector(`[data-k="${CSS.escape(fk)}"]`)?.focus({preventScroll:true});
 }
-function go(v,push=true){if(!VIEWS.includes(v))return;view=v;query=$('q').value='';if(push){save('view',v);try{history.replaceState(null,'','#'+v)}catch{location.hash=v}}render()}
+function go(v,push=true){if(!code||!VIEWS.includes(v))return;view=v;query=$('q').value='';if(push){save('view',v);history.replaceState(null,'','#/'+code+'/'+v)}render()}
 function step(n){const c=new Date(cur);cur=view==='month'?Date.UTC(c.getUTCFullYear(),c.getUTCMonth()+n,1):cur+n*D*({day:1,week:7,list:30}[view]||1);render()}
 const find=k=>{const i=k.lastIndexOf('|'),e=evs.get(k.slice(0,i)),d=parse(k.slice(i+1));return e&&occ(e,d,d+D).find(o=>o.k===k)};
 
@@ -146,7 +146,7 @@ let undos=[];
 async function commit(ops,label,noUndo){
   if(!db)return toast('Not connected, so nothing was saved.');
   const back=ops.map(o=>({id:o.id,data:evs.has(o.id)?bare(evs.get(o.id)):null})).reverse();
-  try{for(const o of ops)await sent(o.data?db.doc('events/'+o.id).set(o.data):db.doc('events/'+o.id).delete())}
+  try{for(const o of ops)await sent(o.data?db.doc(`calendars/${code}/events/${o.id}`).set(o.data):db.doc(`calendars/${code}/events/${o.id}`).delete())}
   catch(e){console.error(e);toast(/permission|unauth/.test(e?.code)?'That was not saved. This account isn’t allowed to edit.':/exhausted/.test(e?.code)?'Today’s free Firebase limit is used up. It resets overnight.':'That was not saved. Check the connection and try again.');return false}
   if(!noUndo){undos.push(back);undos.length>30&&undos.shift();toast(label,'Undo',undo)}else if(label)toast(label);
   return true;
@@ -179,7 +179,7 @@ function fill(v,k){
   $('f-allday').checked=v.allDay;$('f-del').hidden=!k;$('f-err').hidden=true;shape();gap();$('edit').open||$('edit').showModal();$('f-title').focus();
 }
 const ts=(d,t)=>d?parse(d+'T'+(t||'00:00')):NaN,gap=()=>{dlg.span=Math.max(0,ts($('f-ed').value,$('f-et').value)-ts($('f-sd').value,$('f-st').value))||0};
-function create(s,e,ad=false,kd='event'){if(!canEdit)return;fill({kind:kd,title:'',allDay:ad,sd:key(s),st:ad?'09:00':iso(s).slice(11),ed:key(e),et:ad?'10:00':iso(e).slice(11),rep:'none',un:'',al:kd==='reminder'?'0':'10',cat:load('cat',0),pl:'',no:''})}
+function create(s,e,ad=false,kd='event'){if(!canEdit)return;fill({kind:kd,title:'',allDay:ad,sd:key(s),st:ad?'09:00':iso(s).slice(11),ed:key(e),et:ad?'10:00':iso(e).slice(11),rep:'none',un:'',al:kd==='reminder'?'0':'10',cat:Math.min(load('cat',0)|0,DEF.cats.length-1),pl:'',no:''})}
 function open(k){
   const o=find(k),e=o?.ev;if(!o)return;$('side').classList.remove('open');
   if(canEdit){const p=at(o);return fill({kind:e.kind,title:e.title,allDay:e.allDay,sd:p.start.slice(0,10),st:e.allDay?'09:00':p.start.slice(11),ed:p.end.slice(0,10),et:e.allDay?'10:00':p.end.slice(11),rep:e.repeat,un:e.until,al:[-1,0,5,10,15,30,60,1440].includes(e.alert)?String(e.alert):'-1',cat:e.cat,pl:e.place,no:e.notes},k)}
@@ -207,12 +207,12 @@ $('info').onclick=e=>{if(e.target.closest('[data-close]')||e.target===$('info'))
 
 /* ---------- settings ---------- */
 $('prefs').onclick=()=>{
-  $('s-name').value=set.name;const z=set.tz||Intl.DateTimeFormat().resolvedOptions().timeZone,all=new Set([z,...(Intl.supportedValuesOf?.('timeZone')||[])]);
+  $('s-name').value=set.name;$('s-del').hidden=role!=='owner';const z=set.tz||Intl.DateTimeFormat().resolvedOptions().timeZone,all=new Set([z,...(Intl.supportedValuesOf?.('timeZone')||[])]);
   $('s-tz').innerHTML=[...all].sort().map(x=>`<option ${x===z?'selected':''}>${esc(x)}</option>`).join('');$('s-ws').value=set.weekStart;
-  $('s-cats').innerHTML=set.cats.map((n,i)=>`<label class="f">Calendar ${i+1}<input id="s-c${i}" maxlength="30" value="${esc(n)}" style="border-inline-start:8px solid var(--c${i})"></label>`).join('');$('setup').showModal();
+  $('s-cats').innerHTML=set.cats.map((n,i)=>`<label class="f">Category ${i+1}<input id="s-c${i}" maxlength="30" value="${esc(n)}" style="border-inline-start:8px solid var(--c${i})"></label>`).join('');$('setup').showModal();
 };
 $('s-cancel').onclick=()=>$('setup').close();
-$('sform').onsubmit=async e=>{e.preventDefault();try{await sent(db.doc('settings/main').set({name:$('s-name').value.trim()||DEF.name,tz:$('s-tz').value,weekStart:+$('s-ws').value,cats:DEF.cats.map((d,i)=>$('s-c'+i).value.trim()||d)}));$('setup').close();toast('Settings saved.')}catch(x){console.error(x);toast('Settings were not saved. Try again.')}};
+$('sform').onsubmit=async e=>{e.preventDefault();try{await sent(db.doc('calendars/'+code).set({owner:calOwner,name:$('s-name').value.trim()||DEF.name,tz:$('s-tz').value,weekStart:+$('s-ws').value,cats:DEF.cats.map((d,i)=>$('s-c'+i).value.trim()||d)}));$('setup').close();toast('Settings saved.')}catch(x){console.error(x);toast('Settings were not saved. Try again.')}};
 
 /* ---------- toasts, alerts ---------- */
 let last;
@@ -233,6 +233,7 @@ function ring(o){
 }
 let was=0,minute=-1;
 function beat(){
+  if(!code)return;
   const t=now(),m=Math.floor(t/MIN);if(!was||Math.abs(t-was)>12*36e5)was=t-MIN;
   if(ready){for(const o of span(was-D,t+2*D,true)){if(o.ev.alert<0||o.done)continue;const a=o.s-o.ev.alert*MIN;if(a>was&&a<=t)ring(o)}was=t}
   if(m!==minute){minute=m;render()}
@@ -267,13 +268,12 @@ $('new').onclick=fresh1;$('q').oninput=e=>{query=e.target.value.trim();render()}
 addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]')||e.target.matches?.('input,select,textarea')&&e.key!=='Escape')return;
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();return undo()}
-  if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+  if(e.ctrlKey||e.metaKey||e.altKey||!code)return;const k=e.key.toLowerCase();
   if(k==='escape'&&view==='display'&&!document.fullscreenElement)return go('week');
   if(k==='escape'&&query){$('q').value=query='';return render()}
   if(view==='display')return;
   const v={d:'day',w:'week',m:'month',l:'list'}[k];if(v)go(v);else if(k==='t')$('today').click();else if(k==='n'&&canEdit){e.preventDefault();fresh1()}else if(k==='/'){e.preventDefault();$('q').focus()}else if(k==='arrowleft')step(-1);else if(k==='arrowright')step(1);
 });
-addEventListener('hashchange',()=>go(location.hash.slice(1),false));
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,80)});
 
 /* ---------- drag: move, resize, draw a new one ---------- */
@@ -328,75 +328,163 @@ addEventListener('pointerup',e=>{
 });
 addEventListener('pointercancel',()=>stop(false));addEventListener('keydown',e=>{if(e.key==='Escape'&&drag)stop(false)});
 
-/* ---------- accounts ---------- */
-let mode='in',stops=[];
-const owner=()=>role==='owner';
-function signIn(m='in',why=''){
-  mode=m;const up=m==='up';$('a-head').textContent=up?'Create an admin account':'Admin sign in';
-  $('a-sub').textContent=why||(up?'The first account becomes the owner. Anyone after that needs the owner’s approval.':'You only need this to edit. Anyone can view the calendar.');
-  $('a-go').textContent=up?'Create account':'Sign in';$('a-swap').textContent=up?'I have an account':'Create account';$('a-pass').autocomplete=up?'new-password':'current-password';$('a-forgot').hidden=up;$('a-err').hidden=true;
-  $('auth').open||$('auth').showModal();$('a-email').focus();
+/* ---------- one site, many calendars ----------
+   calendars/CODE            name, time zone, categories, owner
+   calendars/CODE/events     its events
+   calendars/CODE/members    people who asked to edit, or may
+   users/UID/calendars       the calendars an account can get back to */
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',LEN=8;
+const newCode=()=>[...crypto.getRandomValues(new Uint32Array(LEN))].map(n=>ABC[n%ABC.length]).join('');
+const clean=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,''),pretty=c=>c.slice(0,4)+'-'+c.slice(4);
+const link=(v='')=>location.href.split('#')[0]+'#/'+code+(v?'/'+v:'');
+const must=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no({code:'unavailable'}),12000))]);
+let calOwner='',calStops=[],accStops=[],mineStops=[],accKey='',slow=0,mine=[],names=new Map,after='';
+const recent=()=>{const r=load('recent',[]);return Array.isArray(r)?r.filter(x=>x&&typeof x.code==='string'):[]};
+const forget=c=>save('recent',recent().filter(x=>x.code!==c));
+
+function route(){
+  const m=location.hash.match(/^#\/([A-Za-z0-9]{8})(?:\/([a-z]+))?$/);
+  if(!m)return leave();
+  const c=m[1].toUpperCase();if(c===code)return go(m[2]||view,false);openCal(c,m[2]);
 }
-const authErr=e=>({'auth/email-already-in-use':'That email already has an account. Sign in instead.','auth/invalid-email':'That email address doesn’t look right.','auth/weak-password':'Pick a longer password.','auth/too-many-requests':'Too many tries. Wait a few minutes.','auth/network-request-failed':'Can’t reach the server. Check your connection.','auth/operation-not-allowed':'Email sign-in is off. Turn on Email/Password in Firebase under Authentication.','auth/configuration-not-found':'Turn on Authentication in your Firebase project first.','auth/user-disabled':'This account has been turned off.'})[e?.code]||(/credential|password|user-not-found/.test(e?.code)?'Wrong email or password.':'That didn’t work. Try again.');
+function enter(c,v=''){const h='#/'+c+(v?'/'+v:'');if(location.hash!==h)location.hash=h;route()}
+function reset(){
+  calStops.forEach(f=>f());calStops=[];clearTimeout(slow);document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelectorAll('.toast.alert').forEach(t=>t.remove());
+  code='';calOwner='';evs=new Map;set={...DEF};undos=[];fresh.clear();ready=live=false;trouble='';query=$('q').value='';was=0;scrollY=null;$('view').dataset.mode='';
+}
+function leave(){reset();view='';access();awake(false);home()}
+function openCal(c,v){
+  reset();code=c;const saved=load('view','');view=VIEWS.includes(v)?v:VIEWS.includes(saved)&&saved!=='display'?saved:innerWidth<640?'list':'week';cur=day(now());
+  slow=setTimeout(()=>{if(!live){trouble='Can’t reach the calendar yet. Still trying.';render()}},10000);
+  const dead=e=>{if(code!==c)return;console.error(e);clearTimeout(slow);live=false;trouble=/permission/.test(e?.code)?'Firebase is blocking access. Publish the new firestore.rules in Firebase.':'The connection was lost. Reload to get the latest.';render()};
+  access();render();
+  calStops.push(db.doc('calendars/'+c).onSnapshot(q=>{
+    if(code!==c)return;const d=q.data();
+    if(!d){if(q.metadata.fromCache)return;forget(c);location.hash='';toast('There’s no calendar with that code. It may have been deleted.');return}
+    const tz=set.tz;set={name:String(d.name||DEF.name).slice(0,60),tz:typeof d.tz==='string'?d.tz:'',weekStart:d.weekStart===1?1:0,cats:DEF.cats.map((n,i)=>String(d.cats?.[i]||n))};
+    if(tz!==set.tz){cur=day(now());was=0}
+    names.set(c,set.name);save('recent',[{code:c,name:set.name},...recent().filter(x=>x.code!==c)].slice(0,8));
+    calOwner=String(d.owner||'');access();render();
+  },dead));
+  calStops.push(db.collection('calendars/'+c+'/events').onSnapshot(q=>{
+    if(code!==c)return;const next=new Map;for(const x of q.docs){const e=norm(x.id,x.data());if(e)next.set(x.id,e)}
+    if(live)for(const[id,e]of next){const o=evs.get(id);if(!o)fresh.set(id,{word:'New',till:Date.now()+5*MIN});else if(['start','end','place','title','repeat'].some(k=>o[k]!==e[k]))fresh.set(id,{word:'Changed',till:Date.now()+5*MIN})}
+    evs=next;if(!q.metadata.fromCache){live=true;clearTimeout(slow);if(navigator.onLine)trouble=''}
+    if(live||q.docs.length)ready=true;render();
+  },dead));
+}
+
+/* ---------- home ---------- */
+function home(){
+  if(code)return;document.body.classList.remove('walling','can');document.title='Shared calendar';
+  $('home').hidden=false;$('top').hidden=$('mid').hidden=$('wall').hidden=$('note').hidden=true;
+  $('h-acct').textContent=who?'Account':'Sign in';
+  const row=(c,n,x)=>`<div class="h-row"><button data-open="${esc(c)}"><b>${esc(n)}</b><span>${esc(pretty(c))}</span></button>${x?`<button data-forget="${esc(c)}" aria-label="Remove ${esc(n)} from this list">Remove</button>`:''}</div>`;
+  const own=mine.filter(c=>names.get(c)),r=recent().filter(x=>!mine.includes(x.code));
+  $('h-list').innerHTML=(own.length?`<section><h2>Your calendars</h2>${own.map(c=>row(c,names.get(c))).join('')}</section>`:'')+(r.length?`<section><h2>Opened on this device</h2>${r.map(x=>row(x.code,x.name,true)).join('')}</section>`:'');
+}
+$('home').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='h-new')signIn('new');else if(b.id==='h-join'){$('j-err').hidden=true;$('j-code').value='';$('join').showModal();$('j-code').focus()}
+  else if(b.dataset.open)enter(b.dataset.open);else if(b.dataset.forget){forget(b.dataset.forget);home()}};
+$('j-code').oninput=e=>{const c=clean(e.target.value).slice(0,LEN);e.target.value=c.length>4?pretty(c):c};
+$('j-cancel').onclick=()=>$('join').close();
+$('jform').onsubmit=async e=>{
+  e.preventDefault();const c=clean($('j-code').value),bad=t=>{$('j-err').textContent=t;$('j-err').hidden=false};
+  if(c.length!==LEN)return bad('Codes have 8 letters and numbers, like ABCD-2345.');
+  $('j-go').disabled=true;try{const d=await must(db.doc('calendars/'+c).get());if(d.data()){$('join').close();enter(c)}else bad('No calendar has that code. Check it with whoever sent it.')}catch(x){console.error(x);bad(/permission/.test(x?.code)?'Firebase is blocking access. Publish the new firestore.rules in Firebase.':'Can’t reach the server. Check your connection.')}$('j-go').disabled=false;
+};
+async function make(name){
+  const c=newCode();
+  await must(db.doc('calendars/'+c).set({name:name.slice(0,60),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,weekStart:0,cats:DEF.cats,owner:who.uid}));
+  names.set(c,name);await must(db.doc(`users/${who.uid}/calendars/${c}`).set({added:Date.now()})).catch(console.error);
+  enter(c);return c;
+}
+function share(first){
+  $('me-b').innerHTML=`<h2>${first?'Your calendar is ready':'Share this calendar'}</h2><p>People enter this code to see the calendar. They don’t need an account, and they can’t change anything.</p><div class="code num">${esc(pretty(code))}</div><p><small>Anyone with the code can read every event and its notes.</small></p><div class="foot"><button class="btn l" data-close>Close</button><button class="btn" data-copy="${esc(link('display'))}">Copy display link</button><button class="btn" data-copy="${esc(link())}">Copy link</button><button class="btn main" data-copy="${esc(pretty(code))}">Copy code</button></div>`;
+  $('me').open||$('me').showModal();
+}
+$('share').onclick=()=>share();$('gohome').onclick=()=>{location.hash=''};
+$('s-del').onclick=async()=>{
+  if(role!=='owner'||!confirm(`Delete “${set.name}” and all its events for everyone? This can’t be undone.`))return;
+  const c=code,uid=who.uid;$('s-del').disabled=true;
+  try{for(const id of[...evs.keys()])await must(db.doc(`calendars/${c}/events/${id}`).delete());for(const p of people)await must(db.doc(`calendars/${c}/members/${p.id}`).delete());
+    calStops.forEach(f=>f());calStops=[];await must(db.doc('calendars/'+c).delete());await must(db.doc(`users/${uid}/calendars/${c}`).delete()).catch(console.error);forget(c);location.hash='';toast('Calendar deleted.')
+  }catch(x){console.error(x);toast('It wasn’t fully deleted. Check your connection and try again.');if(code===c)openCal(c,view)}$('s-del').disabled=false;
+};
+
+/* ---------- accounts ---------- */
+let mode='in';
+function signIn(m='in'){
+  mode=m;const up=m!=='in',nw=m==='new';if(m!=='in')after='';
+  $('a-head').textContent=nw?'Create a calendar':up?'Create an account':'Sign in';
+  $('a-sub').textContent=nw?(who?'It gets its own code to share.':'Make an account so you can come back and edit it. You’ll get a code to share.'):up?'You can then ask the calendar’s owner to let you edit.':'You only need this to edit. Anyone with the code can view.';
+  $('a-namew').hidden=!nw;$('a-emailw').hidden=$('a-passw').hidden=nw&&!!who;$('a-swap').hidden=nw&&!!who;
+  $('a-go').textContent=nw?'Create calendar':up?'Create account':'Sign in';$('a-swap').textContent=up?'I have an account':'Create account';$('a-pass').autocomplete=up?'new-password':'current-password';$('a-forgot').hidden=up;$('a-err').hidden=true;
+  $('auth').open||$('auth').showModal();$(nw?'a-name':'a-email').focus();
+}
+const authErr=e=>({'auth/email-already-in-use':'That email already has an account. Press “I have an account” instead.','auth/invalid-email':'That email address doesn’t look right.','auth/weak-password':'Pick a longer password.','auth/too-many-requests':'Too many tries. Wait a few minutes.','auth/network-request-failed':'Can’t reach the server. Check your connection.','unavailable':'Can’t reach the server. Check your connection.','permission-denied':'Firebase is blocking this. Publish the new firestore.rules in Firebase.','auth/operation-not-allowed':'Email sign-in is off. Turn on Email/Password in Firebase under Authentication.','auth/configuration-not-found':'Turn on Authentication in your Firebase project first.','auth/user-disabled':'This account has been turned off.'})[e?.code]||(/credential|password|user-not-found/.test(e?.code)?'Wrong email or password.':'That didn’t work. Try again.');
 const aerr=t=>{$('a-err').textContent=t;$('a-err').hidden=false};
 $('aform').onsubmit=async e=>{
-  e.preventDefault();const m=$('a-email').value.trim(),p=$('a-pass').value;if(!m||!p)return aerr('Enter your email and password.');if(mode==='up'&&p.length<8)return aerr('Use at least 8 characters.');
-  $('a-go').disabled=true;try{await(mode==='up'?auth.signUp(m,p):auth.signIn(m,p));$('a-pass').value='';$('auth').close();if(view==='display')go(innerWidth<640?'list':'week')}catch(x){console.error(x);aerr(authErr(x))}$('a-go').disabled=false;
+  e.preventDefault();const name=$('a-name').value.trim(),m=$('a-email').value.trim(),p=$('a-pass').value,nw=mode==='new';
+  if(nw&&!name)return aerr('Give the calendar a name.');
+  if(!who||!nw){if(!m||!p)return aerr('Enter your email and password.');if(mode!=='in'&&p.length<8)return aerr('Use at least 8 characters for the password.')}
+  $('a-go').disabled=true;
+  try{
+    if(!who||!nw){const r=await(mode==='in'?auth.signIn(m,p):auth.signUp(m,p));signedIn(r?.user||who)}
+    $('a-pass').value='';
+    if(nw){await make(name);$('a-name').value='';$('auth').close();share(true)}
+    else if(after==='new'){after='';signIn('new')}
+    else{$('auth').close();if(view==='display')go(innerWidth<640?'list':'week')}
+  }catch(x){console.error(x);if(nw&&who)signIn('new');aerr(authErr(x))}
+  $('a-go').disabled=false;
 };
-$('a-swap').onclick=()=>signIn(mode==='in'?'up':'in');$('a-cancel').onclick=()=>$('auth').close();$('auth').onclose=()=>{$('a-pass').value=''};
+$('a-swap').onclick=()=>{if(mode==='in')signIn(after==='new'?'new':code?'up':'new');else{const n=mode==='new';signIn('in');after=n?'new':''}};
+$('a-cancel').onclick=()=>$('auth').close();$('auth').onclose=()=>{$('a-pass').value='';after=''};
 $('a-forgot').onclick=async()=>{const m=$('a-email').value.trim();if(!m)return aerr('Enter your email first.');try{await auth.reset(m);$('auth').close();toast('If that email has an account, a reset link is on its way.')}catch(x){console.error(x);aerr(authErr(x))}};
 
 function account(){
-  const say={owner:'You own this calendar.',admin:'You can edit this calendar.',pending:'Waiting for the owner to approve you.',removed:'The owner has turned off editing for this account.'}[role]||'Checking your access.';
+  const own=role==='owner',say=!code?'':{owner:'You own this calendar.',admin:'You can edit this calendar.',pending:'Waiting for this calendar’s owner to approve you.',removed:'The owner has turned off editing for this account.',none:'You can view this calendar but not edit it.'}[role]||'Checking your access.';
   const word={pending:'Wants to edit',admin:'Admin',removed:'No access'},ord=['pending','admin','removed'];
-  $('me-b').innerHTML=`<h2>Account</h2><p>${esc(who?.email)}\n${say}</p>${owner()?`<div><b>Other people</b>${people.length?[...people].sort((a,b)=>ord.indexOf(a.role)-ord.indexOf(b.role)).map(p=>`<div class="person"><span>${esc(p.email)}<small>${word[p.role]||''}</small></span>${p.role!=='admin'?`<button class="btn main" data-role="admin" data-u="${esc(p.id)}">${p.role==='pending'?'Approve':'Allow'}</button>`:''}${p.role!=='removed'?`<button class="btn" data-role="removed" data-u="${esc(p.id)}">${p.role==='pending'?'Decline':'Remove'}</button>`:''}</div>`).join(''):'<p>Nobody else yet. To add an admin, send them the link and have them create an account. They’ll show up here.</p>'}${people.some(p=>p.role==='pending')?'<p><small>Only approve people who told you they signed up. Email addresses aren’t checked.</small></p>':''}</div>`:''}<div class="foot"><button class="btn l" data-out>Sign out</button><button class="btn main" data-close>Close</button></div>`;
-  $('me').open||$('me').showModal();
+  $('me-b').innerHTML=`<h2>Account</h2><p>${esc(who?.email)}${say?'\n'+say:''}</p>${role==='none'&&code?'<div><button class="btn main" data-askedit>Ask to edit</button></div>':''}${own?`<div><b>Other admins</b>${people.length?[...people].sort((a,b)=>ord.indexOf(a.role)-ord.indexOf(b.role)).map(p=>`<div class="person"><span>${esc(p.email)}<small>${word[p.role]||''}</small></span>${p.role!=='admin'?`<button class="btn main" data-role="admin" data-u="${esc(p.id)}">${p.role==='pending'?'Approve':'Allow'}</button>`:''}${p.role!=='removed'?`<button class="btn" data-role="removed" data-u="${esc(p.id)}">${p.role==='pending'?'Decline':'Remove'}</button>`:''}</div>`).join(''):'<p>Nobody else yet. To add one, send them the code. They open the calendar, sign in, and press Ask to edit under Account.</p>'}${people.some(p=>p.role==='pending')?'<p><small>Only approve people who told you they asked. Email addresses aren’t checked.</small></p>':''}</div>`:''}<div class="foot"><button class="btn l" data-out>Sign out</button><button class="btn main" data-close>Close</button></div>`;
+  $('me').open||$('me').showModal();$('me').dataset.k='acct';
 }
+$('me').onclose=()=>{$('me').dataset.k=''};
 $('me').onclick=async e=>{
-  const b=e.target.closest('button');if(!b)return;if('close'in b.dataset)return $('me').close();
-  if('out'in b.dataset){$('me').close();await auth.signOut();return toast('Signed out.')}
-  const p=people.find(x=>x.id===b.dataset.u);if(p){b.disabled=true;try{await sent(db.doc('members/'+p.id).set({email:p.email,role:b.dataset.role}))}catch(x){console.error(x);toast('That didn’t save. Try again.');b.disabled=false}}
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;if('close'in d)return $('me').close();
+  if(d.copy){try{await navigator.clipboard.writeText(d.copy);b.textContent='Copied'}catch{b.textContent=d.copy}return}
+  if('out'in d){$('me').close();await auth.signOut();return toast('Signed out.')}
+  if('askedit'in d){b.disabled=true;try{await must(db.doc(`calendars/${code}/members/${who.uid}`).set({email:who.email,role:'pending'}));db.doc(`users/${who.uid}/calendars/${code}`).set({added:Date.now()}).catch(console.error)}catch(x){console.error(x);toast('That didn’t go through. Try again.');b.disabled=false}return}
+  const p=people.find(x=>x.id===d.u);if(p){b.disabled=true;try{await sent(db.doc(`calendars/${code}/members/${p.id}`).set({email:p.email,role:d.role}))}catch(x){console.error(x);toast('That didn’t save. Try again.');b.disabled=false}}
 };
-function setRole(r){role=r;canEdit=r==='owner'||r==='admin';if(!canEdit&&$('edit').open)$('edit').close();render();if($('me').open)account()}
-async function signedIn(u){
-  stops.forEach(f=>f());stops=[];who=u?{uid:u.uid,email:u.email}:null;people=[];setRole('');if(!u)return;
-  const mine=()=>who?.uid===u.uid,fail=e=>{console.error(e);if(mine())toast('Couldn’t check your access. Reload to try again.')};
-  try{
-    let o=await db.doc('config/owner').get();
-    if(!o.data()&&!o.metadata.fromCache){
-      try{await db.doc('config/owner').set({uid:u.uid});const s=await db.doc('settings/main').get();if(!s.data())await db.doc('settings/main').set({...DEF,tz:Intl.DateTimeFormat().resolvedOptions().timeZone})}catch(e){console.error(e)}
-      o=await db.doc('config/owner').get();
-    }
-    if(!mine())return;
-    if(o.data()?.uid===u.uid){setRole('owner');stops.push(db.collection('members').onSnapshot(q=>{people=q.docs.map(d=>({id:d.id,email:String(d.data().email||''),role:String(d.data().role||'')}));render();if($('me').open)account()},fail))}
-    else{let asked=false;stops.push(db.doc('members/'+u.uid).onSnapshot(d=>{const m=d.data();if(m)setRole(String(m.role));else if(!d.metadata.fromCache&&!asked){asked=true;db.doc('members/'+u.uid).set({email:u.email,role:'pending'}).catch(fail)}},fail))}
-  }catch(e){fail(e)}
+const showing=()=>$('me').open&&$('me').dataset.k==='acct';
+function setRole(r){role=r;canEdit=r==='owner'||r==='admin';if(!canEdit&&$('edit').open)$('edit').close();render();if(showing()&&who)account()}
+function access(){ // what this account may do on the calendar that is open
+  const k=[code,who?.uid,calOwner].join('|');if(k===accKey)return;accKey=k;accStops.forEach(f=>f());accStops=[];people=[];setRole('');
+  if(!code||!who||!calOwner)return;const base=`calendars/${code}/members`,fail=e=>{if(k!==accKey)return;console.error(e);toast('Couldn’t check your access. Reload to try again.')};
+  if(calOwner===who.uid){setRole('owner');accStops.push(db.collection(base).onSnapshot(q=>{if(k!==accKey)return;people=q.docs.map(d=>({id:d.id,email:String(d.data().email||''),role:String(d.data().role||'')}));render();if(showing())account()},fail))}
+  else accStops.push(db.doc(base+'/'+who.uid).onSnapshot(d=>{if(k!==accKey)return;const r=d.data()?String(d.data().role):d.metadata.fromCache?role:'none';if(r!==role)setRole(r)},fail));
+}
+function signedIn(u){
+  if((u?.uid||'')===(who?.uid||''))return;
+  mineStops.forEach(f=>f());mineStops=[];mine=[];who=u?{uid:u.uid,email:u.email}:null;access();home();if(!u)return;
+  mineStops.push(db.collection(`users/${u.uid}/calendars`).onSnapshot(q=>{
+    mine=q.docs.map(d=>d.id);home();
+    for(const c of mine)if(!names.has(c)){names.set(c,'');db.doc('calendars/'+c).get().then(d=>{names.set(c,d.data()?String(d.data().name||DEF.name):'');home()}).catch(()=>names.delete(c))}
+  },console.error));
 }
 
 /* ---------- this device ---------- */
-$('copy').onclick=async()=>{const l=location.href.split('#')[0]+'#display';try{await navigator.clipboard.writeText(l);toast('Display link copied. Open it on the screen everyone sees.')}catch{toast(l)}};
 let offer=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;$('install').hidden=false});
 $('install').onclick=async()=>{await offer?.prompt();offer=null;$('install').hidden=true};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(console.error);
 
 /* ---------- start ---------- */
 function start(){
-  const h=location.hash.slice(1),v0=load('view','');view=VIEWS.includes(h)?h:VIEWS.includes(v0)?v0:'display';cur=day(now());
   if(!firebaseConfig.apiKey||!firebaseConfig.projectId){
     document.body.innerHTML='<main class="setup"><h1>Almost there: connect your database</h1><p>The site is up, but it has nowhere to keep events yet. Follow step 1 in README.md, then paste your Firebase values into <b>firebase-config.js</b> and reload.</p></main>';return;
   }
-  const slow=setTimeout(()=>{if(!live){trouble='Can’t reach the calendar yet. Still trying.';render()}},10000);
-  render();setInterval(beat,5000);
-  const dead=e=>{console.error(e);clearTimeout(slow);live=false;trouble=/permission/.test(e?.code)?'Firebase is blocking access. Publish firestore.rules (README, step 1).':'The connection was lost. Reload to get the latest.';render()};
-  try{({db,auth}=connect(firebaseConfig))}catch(e){dead(e);return}
-  db.doc('settings/main').onSnapshot(q=>{const v=q.data()||{},tz=set.tz;set={name:String(v.name||DEF.name).slice(0,60),tz:typeof v.tz==='string'?v.tz:'',weekStart:v.weekStart===1?1:0,cats:DEF.cats.map((n,i)=>String(v.cats?.[i]||n))};if(tz!==set.tz){cur=day(now());was=0}render()},dead);
-  db.collection('events').onSnapshot(q=>{
-    const next=new Map;for(const x of q.docs){const e=norm(x.id,x.data());if(e)next.set(x.id,e)}
-    if(live)for(const[id,e]of next){const o=evs.get(id);if(!o)fresh.set(id,{word:'New',till:Date.now()+5*MIN});else if(['start','end','place','title','repeat'].some(k=>o[k]!==e[k]))fresh.set(id,{word:'Changed',till:Date.now()+5*MIN})}
-    evs=next;if(!q.metadata.fromCache){live=true;clearTimeout(slow);if(navigator.onLine)trouble=''}
-    if(live||q.docs.length)ready=true;render();
-  },dead);
-  auth.onChange(signedIn);
+  ({db,auth}=connect(firebaseConfig));
+  route();addEventListener('hashchange',route);setInterval(beat,5000);auth.onChange(signedIn);
   addEventListener('offline',()=>{trouble='Offline. This may be out of date.';render()});addEventListener('online',()=>{trouble='';render()});
 }
 start();

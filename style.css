@@ -1,5 +1,5 @@
 /* A tear-off wall calendar: flat red binding, white leaf, heavy condensed numerals. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#191413);--ink:light-dark(#1c1413,#f6eeec);--soft:light-dark(#6a5a57,#b9a8a4);--line:light-dark(#e6dcda,#3a302e);--wash:light-dark(#faf4f3,#231c1a);--red:light-dark(#cf2217,#b01d13);--mark:light-dark(#cf2217,#ff7a6b);--c0:#1f5fd0;--c1:#19764a;--c2:#8a3a9c;--c3:#8f5600;--c4:#0c7480;--c5:#b8305f}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191413);--ink:light-dark(#1c1413,#f6eeec);--soft:light-dark(#6a5a57,#b9a8a4);--line:light-dark(#e6dcda,#3a302e);--wash:light-dark(#faf4f3,#231c1a);--red:light-dark(#cf2217,#b01d13);--mark:light-dark(#cf2217,#ff7a6b);--c0:#1f5fd0;--c1:#19764a;--c2:#8a3a9c;--c3:#8f5600;--c4:#b8305f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -9,7 +9,7 @@ button{cursor:pointer;background:none;border:0;border-radius:6px;padding:0}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
 .num{font-stretch:75%;font-weight:800;font-variant-numeric:tabular-nums}
-.c0{--c:var(--c0)}.c1{--c:var(--c1)}.c2{--c:var(--c2)}.c3{--c:var(--c3)}.c4{--c:var(--c4)}.c5{--c:var(--c5)}
+.c0{--c:var(--c0)}.c1{--c:var(--c1)}.c2{--c:var(--c2)}.c3{--c:var(--c3)}.c4{--c:var(--c4)}
 .btn{min-height:44px;padding:0 16px;border:1px solid var(--line);font-weight:600;background:var(--bg)}
 .btn:hover{background:var(--wash)}.btn.main{background:var(--red);color:#fff;border-color:var(--red)}.btn.main:hover{filter:brightness(1.1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -149,3 +149,23 @@ dialog textarea{min-height:70px;resize:vertical}
 .link{justify-self:start;min-height:44px;text-decoration:underline;font-size:15px}
 .person{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--line)}.person span{flex:1 1 180px;overflow-wrap:anywhere}.person small{display:block;color:var(--soft)}
 .setup{margin:auto;padding:28px;max-width:560px;overflow:auto}.setup h1{font-size:36px;line-height:1.05;font-stretch:85%;font-weight:800;margin:0 0 12px}
+
+/* home */
+#home{flex:1;overflow:auto;background:var(--red);color:#fff;padding:clamp(16px,3vw,40px)}
+#home>*{max-width:1040px;margin-inline:auto}
+#home :focus-visible{outline-color:#fff}
+.h-top{display:flex;align-items:center;gap:16px}.h-top h1{flex:1;margin:0;font-size:clamp(32px,5vw,52px);line-height:1.05;font-stretch:80%;font-weight:800}
+.h-top button{min-height:44px;padding:0 16px;font-weight:600;background:#0000002e;color:#fff}.h-top button:hover{background:#0005}
+.h-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2.4vw,28px);margin-block:clamp(20px,4vh,44px)}
+.h-two button{background:var(--bg);color:var(--ink);border-radius:18px;padding:clamp(16px,3vw,36px) clamp(10px,2vw,28px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;transition:transform .15s}
+.h-two button:hover{transform:translateY(-4px)}
+.h-two svg{width:min(210px,80%);height:auto;margin-bottom:10px}
+.h-two .f{fill:var(--red)}.h-two .p{fill:#fff}.h-two .k,.h-two .s{fill:none;stroke-linecap:round;stroke-linejoin:round}.h-two .k{stroke:var(--ink);stroke-width:7}.h-two .s{stroke:#1c1413;stroke-width:8}.h-two .d{fill:#1c1413}
+.h-two b{font-size:clamp(20px,3vw,32px);line-height:1.1;font-stretch:85%;font-weight:800}.h-two span{color:var(--soft)}
+#h-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 28px;padding-bottom:30px}
+#h-list h2{font-size:18px;margin:0 0 4px}
+.h-row{display:flex;border-top:1px solid #ffffff59}.h-row button{min-height:52px;padding:6px 8px;border-radius:0}.h-row button:hover{background:#0000002e}
+.h-row button:first-child{flex:1;display:flex;gap:4px 12px;align-items:center;justify-content:space-between;text-align:start}.h-row b{overflow-wrap:anywhere}.h-row span{white-space:nowrap;font-variant-numeric:tabular-nums}.h-row button+button{text-decoration:underline}
+#side .back{font-weight:600;margin:-6px 0 8px}
+.code{font-size:clamp(40px,11vw,64px);line-height:1;text-align:center;padding:18px 8px;background:var(--wash);border-radius:8px;user-select:all;white-space:nowrap}
+#j-code{font-size:28px;font-weight:700;text-align:center;text-transform:uppercase}#j-code::placeholder{color:var(--soft);opacity:.6}

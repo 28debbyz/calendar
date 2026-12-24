@@ -10,10 +10,18 @@
 <link rel="icon" href="icons/192.png">
 <link rel="apple-touch-icon" href="icons/192.png">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<header id="top">
+<div id="home" hidden>
+  <div class="h-top"><h1>Shared calendar</h1><button id="h-acct" data-auth>Sign in</button></div>
+  <div class="h-two">
+    <button id="h-new"><svg viewBox="0 0 120 120" aria-hidden="true"><rect class="f" x="10" y="18" width="100" height="92" rx="12"/><rect class="p" x="18" y="42" width="84" height="60" rx="5"/><path class="s" d="M60 52v40M40 72h40"/><path class="k" d="M38 8v18M82 8v18"/></svg><b>Create a calendar</b><span>Make an account and run your own</span></button>
+    <button id="h-join"><svg viewBox="0 0 120 120" aria-hidden="true"><rect class="f" x="10" y="18" width="100" height="92" rx="12"/><rect class="p" x="18" y="42" width="84" height="60" rx="5"/><path class="s" d="M30 72q30-34 60 0q-30 34-60 0z"/><circle class="d" cx="60" cy="72" r="8"/><path class="k" d="M38 8v18M82 8v18"/></svg><b>View a calendar</b><span>Enter a code, no account needed</span></button>
+  </div>
+  <div id="h-list"></div>
+</div>
+<header id="top" hidden>
   <button id="menu" aria-label="Show side panel" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <h1 id="name">Shared calendar</h1>
   <div class="nav"><button id="today">Today</button><button id="prev" aria-label="Previous"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="next" aria-label="Next"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
@@ -25,15 +33,16 @@
 </header>
 <div id="note" role="status" hidden></div>
 
-<div id="mid">
+<div id="mid" hidden>
   <aside id="side" aria-label="Side panel">
+    <button class="row back" id="gohome"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>All calendars</button>
     <div id="mini"></div>
-    <h2>Calendars</h2><div id="cats"></div>
+    <button class="btn" id="share">Share code</button>
+    <h2>Categories</h2><div id="cats"></div>
     <h2>Reminders</h2><div id="rems"></div>
     <h2>This device</h2>
     <label class="row"><input type="checkbox" id="sound"><span>Alert sound and pop-ups</span></label>
     <button class="btn" id="install" hidden>Install as app</button>
-    <button class="btn" id="copy">Copy display link</button>
     <button class="btn" id="prefs" hidden>Calendar settings</button>
   </aside>
   <main id="view" tabindex="-1"><div class="empty"><strong>Opening the calendar</strong></div></main>
@@ -63,20 +72,27 @@
   <label class="f">Name<input id="s-name" maxlength="60"></label>
   <div class="two"><label class="f">Time zone<select id="s-tz"></select></label><label class="f">Week starts on<select id="s-ws"><option value="0">Sunday</option><option value="1">Monday</option></select></label></div>
   <div class="two" id="s-cats"></div>
-  <div class="foot"><button type="button" class="btn" id="s-cancel">Cancel</button><button class="btn main">Save</button></div>
+  <div class="foot"><button type="button" class="btn l" id="s-del">Delete calendar</button><button type="button" class="btn" id="s-cancel">Cancel</button><button class="btn main">Save</button></div>
 </form></dialog>
 <dialog id="auth"><form id="aform" method="dialog" novalidate>
   <h2 id="a-head">Admin sign in</h2>
   <p id="a-sub" style="margin:0"></p>
-  <label class="f">Email<input type="email" id="a-email" autocomplete="username"></label>
-  <label class="f">Password<input type="password" id="a-pass" autocomplete="current-password"></label>
+  <label class="f" id="a-namew">Calendar name<input id="a-name" maxlength="60" autocomplete="off"></label>
+  <label class="f" id="a-emailw">Email<input type="email" id="a-email" autocomplete="username"></label>
+  <label class="f" id="a-passw">Password<input type="password" id="a-pass" autocomplete="current-password"></label>
   <p class="err" id="a-err" role="alert" hidden></p>
   <div class="foot"><button type="button" class="btn l" id="a-swap">Create account</button><button type="button" class="btn" id="a-cancel">Cancel</button><button class="btn main" id="a-go">Sign in</button></div>
   <button type="button" id="a-forgot" class="link">Forgot your password?</button>
 </form></dialog>
+<dialog id="join"><form id="jform" method="dialog" novalidate>
+  <h2>View a calendar</h2>
+  <label class="f">Calendar code<input id="j-code" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <p class="err" id="j-err" role="alert" hidden></p>
+  <div class="foot"><button type="button" class="btn" id="j-cancel">Cancel</button><button class="btn main" id="j-go">Open</button></div>
+</form></dialog>
 <dialog id="me"><div class="pad" id="me-b"></div></dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>
