@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shared calendar</title>
 <meta name="description" content="A shared calendar with a live display.">
-<meta name="theme-color" content="#cf2217">
+<meta name="theme-color" content="#0b6b74">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/192.png">
 <link rel="apple-touch-icon" href="icons/192.png">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="home" hidden>
-  <div class="h-top"><h1>Shared calendar</h1><button id="h-acct" data-auth>Sign in</button></div>
+  <div class="h-top"><h1>Shared calendar</h1><button id="h-look">Color</button><button id="h-acct" data-auth>Sign in</button></div>
   <div class="h-two">
     <button id="h-new"><svg viewBox="0 0 120 120" aria-hidden="true"><rect class="f" x="10" y="18" width="100" height="92" rx="12"/><rect class="p" x="18" y="42" width="84" height="60" rx="5"/><path class="s" d="M60 52v40M40 72h40"/><path class="k" d="M38 8v18M82 8v18"/></svg><b>Create a calendar</b><span>Make an account and run your own</span></button>
     <button id="h-join"><svg viewBox="0 0 120 120" aria-hidden="true"><rect class="f" x="10" y="18" width="100" height="92" rx="12"/><rect class="p" x="18" y="42" width="84" height="60" rx="5"/><path class="s" d="M30 72q30-34 60 0q-30 34-60 0z"/><circle class="d" cx="60" cy="72" r="8"/><path class="k" d="M38 8v18M82 8v18"/></svg><b>View a calendar</b><span>Enter a code, no account needed</span></button>
@@ -53,7 +53,8 @@
 <dialog id="edit"><form id="form" method="dialog" novalidate>
   <h2 id="f-head">New event</h2>
   <fieldset class="seg" id="f-kinds"><legend hidden>Type</legend><label><input type="radio" name="kind" value="event" checked>Event</label><label><input type="radio" name="kind" value="reminder">Reminder</label></fieldset>
-  <label class="f">Title<input id="f-title" maxlength="140" autocomplete="off"></label>
+  <div class="trow"><button type="button" id="f-icon" aria-expanded="false" aria-controls="f-icons">Icon</button><label class="f">Title<input id="f-title" maxlength="140" autocomplete="off"></label></div>
+  <div id="f-icons" hidden><div class="iqr"><input id="f-iq" type="search" placeholder="Search, or paste any emoji" aria-label="Search icons" autocomplete="off"><button type="button" class="btn" id="f-noicon">No icon</button></div><div id="f-ig"></div></div>
   <label class="row" id="f-adrow"><input type="checkbox" id="f-allday"><span>All day</span></label>
   <div class="two"><label class="f"><span id="f-sl">Starts</span><input type="date" id="f-sd"></label><label class="f" id="f-stw">Time<input type="time" id="f-st"></label></div>
   <div class="two" id="f-endrow"><label class="f">Ends<input type="date" id="f-ed"></label><label class="f" id="f-etw">Time<input type="time" id="f-et"></label></div>
@@ -71,6 +72,7 @@
   <h2>Calendar settings</h2>
   <label class="f">Name<input id="s-name" maxlength="60"></label>
   <div class="two"><label class="f">Time zone<select id="s-tz"></select></label><label class="f">Week starts on<select id="s-ws"><option value="0">Sunday</option><option value="1">Monday</option></select></label></div>
+  <fieldset class="sw" id="s-sw"><legend>Calendar color</legend></fieldset>
   <div class="two" id="s-cats"></div>
   <div class="foot"><button type="button" class="btn l" id="s-del">Delete calendar</button><button type="button" class="btn" id="s-cancel">Cancel</button><button class="btn main">Save</button></div>
 </form></dialog>
@@ -84,6 +86,12 @@
   <div class="foot"><button type="button" class="btn l" id="a-swap">Create account</button><button type="button" class="btn" id="a-cancel">Cancel</button><button class="btn main" id="a-go">Sign in</button></div>
   <button type="button" id="a-forgot" class="link">Forgot your password?</button>
 </form></dialog>
+<dialog id="look"><form id="lform" method="dialog">
+  <h2>Home page color</h2>
+  <p style="margin:0">This is only for this device, and new calendars you create start with it. Each calendar’s own color is in its Calendar settings.</p>
+  <fieldset class="sw" id="l-sw"><legend>Color</legend></fieldset>
+  <div class="foot"><button type="button" class="btn" id="l-cancel">Cancel</button><button class="btn main">Save</button></div>
+</form></dialog>
 <dialog id="join"><form id="jform" method="dialog" novalidate>
   <h2>View a calendar</h2>
   <label class="f">Calendar code<input id="j-code" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
@@ -93,6 +101,6 @@
 <dialog id="me"><div class="pad" id="me-b"></div></dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

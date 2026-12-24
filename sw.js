@@ -1,7 +1,7 @@
 // Lets the site install as an app and open offline. Always tries the network first,
 // so a new deploy shows up on the next load.
-const CACHE = 'calendar-2';
-const FILES = ['./', 'index.html', 'style.css?v=2', 'app.js?v=2', 'data.js', 'firebase-config.js', 'vendor/firebase.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'calendar-4';
+const FILES = ['./', 'index.html', 'style.css?v=4', 'app.js?v=4', 'data.js', 'icons.js', 'firebase-config.js', 'vendor/firebase.js', 'manifest.webmanifest', 'icons/192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('calendar-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

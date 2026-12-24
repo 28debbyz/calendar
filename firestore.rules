@@ -13,11 +13,13 @@ service cloud.firestore {
         return isOwner() || (signedIn() && exists(memberPath()) && get(memberPath()).data.role == 'admin');
       }
       function validCalendar(d) {
-        return d.keys().hasOnly(['name', 'tz', 'weekStart', 'cats', 'owner'])
+        return d.keys().hasOnly(['name', 'tz', 'weekStart', 'cats', 'color', 'catColors', 'owner'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 60
           && d.tz is string && d.tz.size() <= 60
           && d.weekStart is int
           && d.cats is list && d.cats.size() <= 8
+          && d.color is string && d.color.matches('#[0-9a-f]{6}')
+          && d.catColors is list && d.catColors.size() <= 8
           && d.owner is string;
       }
       function validEvent(d) {

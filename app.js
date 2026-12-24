@@ -1,5 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
 import { connect } from './data.js';
+import { ICONS } from './icons.js';
 
 /* Times are wall-clock times in the calendar's own zone, held as ms "as if UTC",
    so nothing here depends on the viewer's zone or on daylight-saving jumps. */
@@ -12,7 +13,7 @@ const fW=F({weekday:'short'}),fWL=F({weekday:'long'}),fMY=F({month:'long',year:'
 const fT=t=>fT0(t).replace(/:00(?=\s?[ap])/i,'');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('cal.'+k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('cal.'+k,JSON.stringify(v))}catch{}};
 
-const DEF={name:'Shared calendar',tz:'',weekStart:0,cats:['General','Meetings','Performances','Activities','Holidays']};
+const DEF={name:'Shared calendar',tz:'',weekStart:0,cats:['General','Meetings','Performances','Activities','Holidays'],color:'#0b6b74',catColors:['#1f5fd0','#19764a','#8a3a9c','#8f5600','#b8305f']};
 let set={...DEF},evs=new Map,canEdit=false,view='',cur=0,code='',query='',db=null,ready=false,live=false,trouble='',drag=null,auth=null,who=null,role='',people=[],hidden=new Set(load('hidden',[])),fresh=new Map,dlg=null,scrollY=null;
 const VIEWS=['day','week','month','list','display'];
 
@@ -24,13 +25,35 @@ function now(){
 }
 const weekOf=t=>day(t)-((dow(t)-set.weekStart+7)%7)*D;
 const RE=/^\d{4}-\d\d-\d\dT\d\d:\d\d$/,REP=['none','day','weekday','week','month','year'];
+// one emoji, nothing else
+const isIcon=s=>typeof s==='string'&&s.length>0&&s.length<=24&&[...new Intl.Segmenter().segment(s)].length===1&&/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(s);
 function norm(id,d){
   if(!d||!RE.test(d.start)||isNaN(parse(d.start)))return null;
   const kind=d.kind==='reminder'?'reminder':'event',end=RE.test(d.end)&&parse(d.end)>=parse(d.start)?d.end:d.start;
   const days=a=>Array.isArray(a)?a.filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)):[];
-  return{id,kind,title:String(d.title||'Untitled'),start:d.start,end:kind==='reminder'?d.start:end,allDay:kind==='event'&&d.allDay===true,cat:[0,1,2,3,4].includes(d.cat)?d.cat:0,place:String(d.place||''),notes:String(d.notes||''),repeat:REP.includes(d.repeat)?d.repeat:'none',until:/^\d{4}-\d\d-\d\d$/.test(d.until)?d.until:'',ex:days(d.ex),done:days(d.done),alert:Number.isInteger(d.alert)?d.alert:-1};
+  return{id,kind,title:String(d.title||'Untitled'),start:d.start,end:kind==='reminder'?d.start:end,allDay:kind==='event'&&d.allDay===true,cat:[0,1,2,3,4].includes(d.cat)?d.cat:0,icon:isIcon(d.icon)?d.icon:'',place:String(d.place||''),notes:String(d.notes||''),repeat:REP.includes(d.repeat)?d.repeat:'none',until:/^\d{4}-\d\d-\d\d$/.test(d.until)?d.until:'',ex:days(d.ex),done:days(d.done),alert:Number.isInteger(d.alert)?d.alert:-1};
 }
+const named=e=>(e.icon?`<span class="ic" aria-hidden="true">${esc(e.icon)}</span> `:'')+esc(e.title);
 const bare=({id,...d})=>d;
+
+/* ---------- colors ---------- */
+const SWATCH={Teal:'#0b6b74',Blue:'#1f5fd0',Navy:'#1b2a55',Purple:'#7a2f8f',Pink:'#c2185b',Red:'#cf2217',Orange:'#e8772e',Yellow:'#f2c230',Green:'#1f7a3d',Charcoal:'#2b2b2b'};
+const hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lum=h=>rgb(h).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+const ratio=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)},textOn=h=>ratio(h,'#ffffff')>=4.5?'#ffffff':'#161616';
+const toward=(h,to,on)=>{const a=rgb(h),b=rgb(to);let c=h;for(let k=0;k<=20&&ratio(c=('#'+a.map((v,i)=>Math.round(v+(b[i]-v)*k/20).toString(16).padStart(2,'0')).join('')),on)<4.6;k++);return c};
+function paint(color=code?set.color:hex(load('color',''),DEF.color),cats=set.catColors){
+  const s=document.documentElement.style,on=textOn(color),put=(k,v)=>s.setProperty('--'+k,v);
+  put('theme',color);put('on',on);put('veil',on==='#161616'?'#ffffff66':lum(color)<.03?'#ffffff2e':'#0000002e');put('ml',toward(color,'#000000','#ffffff'));put('md',toward(color,'#ffffff','#171717'));
+  cats.forEach((c,i)=>{put('c'+i,c);put('t'+i,textOn(c))});document.querySelector('meta[name=theme-color]').content=color;
+}
+/* a row of ready-made colors plus the browser's own picker */
+function picker(id,value,change){
+  const box=$(id+'-sw');box.querySelectorAll('button,label').forEach(n=>n.remove());
+  box.insertAdjacentHTML('beforeend',Object.entries(SWATCH).map(([n,c])=>`<button type="button" data-c="${c}" style="--s:${c}" aria-label="${n}" title="${n}"></button>`).join('')+`<label><input type="color" id="${id}-color">Any color</label>`);
+  const inp=$(id+'-color'),show=v=>{inp.value=v;box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===v))};show(value);
+  inp.oninput=()=>{show(inp.value);change()};box.onclick=e=>{const b=e.target.closest('button');if(b){show(b.dataset.c);change()}};
+}
 
 /* every occurrence of ev that touches [a,b) */
 function occ(ev,a,b){
@@ -64,10 +87,10 @@ function gridView(n){
     const seg=all.filter(o=>!long(o)&&o.s<d+D&&Math.max(o.e,o.s+1)>d).map(o=>({o,s:Math.max(o.s,d),e:Math.min(d+D,Math.max(o.e,o.s+25*MIN))})).sort((x,y)=>x.s-y.s||y.e-x.e);
     let group=[],end=0;const flush=()=>{const w=Math.max(0,...group.map(g=>g.c+1));group.forEach(g=>g.w=w);group=[]};
     for(const g of seg){if(g.s>=end){flush();end=0}g.c=0;while(group.some(x=>x.c===g.c&&x.e>g.s))g.c++;group.push(g);end=Math.max(end,g.e)}flush();
-    return`<div class="col${d===day(t)?' now':''}" data-d="${d}">${seg.map(g=>{const px=(g.e-g.s)/36e5*h,tiny=px<42;return evb(g.o,`top:${(g.s-d)/36e5*h}px;height:${px}px;left:calc(${g.c/g.w*100}% + 1px);width:calc(${100/g.w}% - 3px)`,`<b>${esc(g.o.ev.title)}</b><span>${esc(tiny?fT(g.o.s):when(g.o))}</span>${px>70&&g.o.ev.place?`<span>${esc(g.o.ev.place)}</span>`:''}${canEdit&&g.o.ev.kind==='event'&&g.o.e<=d+D?'<i class="grip"></i>':''}`,tiny?'tiny':'')}).join('')}${d===day(t)?`<div class="line" style="top:${(t-d)/36e5*h}px"></div>`:''}</div>`;
+    return`<div class="col${d===day(t)?' now':''}" data-d="${d}">${seg.map(g=>{const px=(g.e-g.s)/36e5*h,tiny=px<42;return evb(g.o,`top:${(g.s-d)/36e5*h}px;height:${px}px;left:calc(${g.c/g.w*100}% + 1px);width:calc(${100/g.w}% - 3px)`,`<b>${named(g.o.ev)}</b><span>${esc(tiny?fT(g.o.s):when(g.o))}</span>${px>70&&g.o.ev.place?`<span>${esc(g.o.ev.place)}</span>`:''}${canEdit&&g.o.ev.kind==='event'&&g.o.e<=d+D?'<i class="grip"></i>':''}`,tiny?'tiny':'')}).join('')}${d===day(t)?`<div class="line" style="top:${(t-d)/36e5*h}px"></div>`:''}</div>`;
   }).join('');
   return`<div class="stick" style="--n:${n}"><div class="hd"><span></span>${days.map(d=>`<button data-go="${d}" class="${d===day(t)?'now':''}" aria-label="${esc(fDL(d))}">${n===1?fWL(d):fW(d)}<span class="num">${fN(d)}</span></button>`).join('')}</div>
-  <div class="ad" style="grid-template-rows:repeat(${rows},26px)">${rows?`<span class="lab" style="grid-area:1/1">all day</span>`:''}${days.map((d,i)=>`<div class="cell" data-ad="${d}" style="grid-column:${i+2}"></div>`).join('')}${L.map(x=>evb(x.o,`grid-area:${x.l+1}/${x.c+2}/auto/${x.z+3}`,`<b>${esc(x.o.ev.title)}</b>`)).join('')}</div></div>
+  <div class="ad" style="grid-template-rows:repeat(${rows},26px)">${rows?`<span class="lab" style="grid-area:1/1">all day</span>`:''}${days.map((d,i)=>`<div class="cell" data-ad="${d}" style="grid-column:${i+2}"></div>`).join('')}${L.map(x=>evb(x.o,`grid-area:${x.l+1}/${x.c+2}/auto/${x.z+3}`,`<b>${named(x.o.ev)}</b>`)).join('')}</div></div>
   <div class="grid" data-n="${n}" style="--n:${n};--h:${h}px"><div class="hrs">${Array.from({length:23},(_,i)=>`<span style="top:${(i+1)*h}px">${fT((i+1)*36e5).replace(/:00/,'')}</span>`).join('')}</div>${cols}</div>`;
 }
 function monthView(){
@@ -76,9 +99,9 @@ function monthView(){
   return`<div class="mh">${Array.from({length:7},(_,i)=>`<div>${fW(a+i*D)}</div>`).join('')}</div>`+Array.from({length:n},(_,w)=>{
     const wa=a+w*7*D,L=lanes(span(wa,wa+7*D),wa,7),over=Math.max(0,...L.map(x=>x.l+1))>max,lim=over?max-1:max,more=Array(7).fill(0);
     L.filter(x=>x.l>=lim).forEach(x=>{for(let i=x.c;i<=x.z;i++)more[i]++});
-    return`<div class="wk" style="--l:${max}">${Array.from({length:7},(_,i)=>{const d=wa+i*D;return`<div class="cell${d===t?' now':''}" data-md="${d}" style="grid-column:${i+1}"></div><button class="d num${d<first||d>=next?' out':''}${d===t?' now':''}" data-go="${d}" style="grid-column:${i+1}" aria-label="${esc(fDL(d))}">${fN(d)}</button>`}).join('')}${L.filter(x=>x.l<lim).map(x=>evb(x.o,`grid-area:${x.l+2}/${x.c+1}/auto/${x.z+2}`,(long(x.o)?'':fT(x.o.s)+' ')+`<b>${esc(x.o.ev.title)}</b>`)).join('')}${more.map((k,i)=>k?`<button class="more" data-more="${wa+i*D}" style="grid-area:${lim+2}/${i+1}">${k} more</button>`:'').join('')}</div>`}).join('');
+    return`<div class="wk" style="--l:${max}">${Array.from({length:7},(_,i)=>{const d=wa+i*D;return`<div class="cell${d===t?' now':''}" data-md="${d}" style="grid-column:${i+1}"></div><button class="d num${d<first||d>=next?' out':''}${d===t?' now':''}" data-go="${d}" style="grid-column:${i+1}" aria-label="${esc(fDL(d))}">${fN(d)}</button>`}).join('')}${L.filter(x=>x.l<lim).map(x=>evb(x.o,`grid-area:${x.l+2}/${x.c+1}/auto/${x.z+2}`,(long(x.o)?'':fT(x.o.s)+' ')+`<b>${named(x.o.ev)}</b>`)).join('')}${more.map((k,i)=>k?`<button class="more" data-more="${wa+i*D}" style="grid-area:${lim+2}/${i+1}">${k} more</button>`:'').join('')}</div>`}).join('');
 }
-const item=o=>`<button class="item ${cls(o)}" style="text-decoration:none" data-k="${esc(o.k)}"><i></i><span class="t">${esc(when(o))}</span><span class="w"><span class="${o.done?'done':''}">${esc(o.ev.title)}</span>${o.ev.place?`<small>${esc(o.ev.place)}</small>`:''}</span></button>`;
+const item=o=>`<button class="item ${cls(o)}" style="text-decoration:none" data-k="${esc(o.k)}"><i></i><span class="t">${esc(when(o))}</span><span class="w"><span class="${o.done?'done':''}">${named(o.ev)}</span>${o.ev.place?`<small>${esc(o.ev.place)}</small>`:''}</span></button>`;
 function byDay(list,a){
   const g=new Map;for(const o of list){const d=Math.max(day(o.s),a);g.has(d)?g.get(d).push(o):g.set(d,[o])}
   const t=day(now());
@@ -99,8 +122,8 @@ function wallView(){
   const t=now(),d=day(t),L=span(d,d+D,true).filter(o=>!o.done&&(o.ev.kind==='reminder'?o.s>t-30*MIN:o.e>t)),tag=o=>{const f=fresh.get(o.ev.id);return f&&f.till>Date.now()?f.word:''};
   const on=o=>o.ev.kind==='event'&&!o.ev.allDay&&o.s<=t&&o.e>t;
   $('wall').innerHTML=`<div class="leaf"><div class="wd">${fWL(d)}</div><div class="big num">${fN(d)}</div><div class="mo">${fMY(d)}</div><div class="clk num">${fT0(t)}</div><div class="nm">${esc(set.name)}${trouble?`<br>${esc(trouble)}`:''}</div><nav><button data-v="${innerWidth<760?'list':'week'}">Open calendar</button><button id="full">Full screen</button>${who?'':'<button data-auth>Sign in</button>'}</nav></div>
-  <div class="sheet"><div class="tod"><h2>${L.length?'Today':ready?'Nothing more today':'Loading'}</h2><div class="rows">${L.map(o=>{const w=tag(o)||(on(o)?'Now':'');return`<div class="big-row ${cls(o)}${on(o)?' live':''}"><div class="t num">${o.ev.allDay?'All day':o.s<d?'Until '+fT(o.e):fT(o.s)}</div><div class="w"><i></i><div>${esc(o.ev.title)}<small>${esc([!o.ev.allDay&&o.e>o.s&&o.s>=d?'Until '+(o.e>d+D?fD(o.e)+', ':'')+fT(o.e):'',o.ev.place].filter(Boolean).join(', '))}</small></div></div>${w?`<span class="tag">${w}</span>`:''}</div>`}).join('')}</div></div>
-  <div class="ahead">${[1,2,3,4,5].map(i=>{const x=d+i*D,l=span(x,x+D,true).filter(o=>!o.done);return`<section><h3><span class="num">${fN(x)}</span>${fWL(x)}</h3>${l.slice(0,l.length>3?2:3).map(o=>`<p class="c${o.ev.cat}">${o.ev.allDay||o.s<x?'':`<span>${fT(o.s)}</span> `}${esc(o.ev.title)}${tag(o)?` <b>(${tag(o).toLowerCase()})</b>`:''}</p>`).join('')}${l.length>3?`<p>${l.length-2} more</p>`:l.length?'':'<p><span>Nothing planned</span></p>'}</section>`}).join('')}</div></div>`;
+  <div class="sheet"><div class="tod"><h2>${L.length?'Today':ready?'Nothing more today':'Loading'}</h2><div class="rows">${L.map(o=>{const w=tag(o)||(on(o)?'Now':'');return`<div class="big-row ${cls(o)}${on(o)?' live':''}"><div class="t num">${o.ev.allDay?'All day':o.s<d?'Until '+fT(o.e):fT(o.s)}</div><div class="w"><i></i><div>${named(o.ev)}<small>${esc([!o.ev.allDay&&o.e>o.s&&o.s>=d?'Until '+(o.e>d+D?fD(o.e)+', ':'')+fT(o.e):'',o.ev.place].filter(Boolean).join(', '))}</small></div></div>${w?`<span class="tag">${w}</span>`:''}</div>`}).join('')}</div></div>
+  <div class="ahead">${[1,2,3,4,5].map(i=>{const x=d+i*D,l=span(x,x+D,true).filter(o=>!o.done);return`<section><h3><span class="num">${fN(x)}</span>${fWL(x)}</h3>${l.slice(0,l.length>3?2:3).map(o=>`<p class="c${o.ev.cat}">${o.ev.allDay||o.s<x?'':`<span>${fT(o.s)}</span> `}${named(o.ev)}${tag(o)?` <b>(${tag(o).toLowerCase()})</b>`:''}</p>`).join('')}${l.length>3?`<p>${l.length-2} more</p>`:l.length?'':'<p><span>Nothing planned</span></p>'}</section>`}).join('')}</div></div>`;
   const r=$('wall').querySelector('.rows');let cut=0;
   if(getComputedStyle(r).overflowY==='hidden')while(r.scrollHeight>r.clientHeight+1&&r.children.length>1){r.lastChild.remove();cut++;r.previousElementSibling.textContent=`Today, and ${cut} more later`}
 }
@@ -109,7 +132,7 @@ function side(){
   $('mini').innerHTML=`<table><caption>${fMY(f)}</caption><tr>${[0,1,2,3,4,5,6].map(i=>`<th>${F({weekday:'narrow'})(a+i*D)}</th>`).join('')}</tr>${[0,1,2,3,4,5].map(w=>`<tr>${[0,1,2,3,4,5,6].map(i=>{const d=a+(w*7+i)*D;return`<td><button data-pick="${d}" aria-label="${esc(fDL(d))}" class="${new Date(d).getUTCMonth()!==m?'out ':''}${view!=='month'&&d>=wa&&d<wz?'in ':''}${d===t?'now':''}">${fN(d)}</button></td>`}).join('')}</tr>`).join('')}</table>`;
   $('cats').innerHTML=set.cats.map((n,i)=>`<label class="row c${i}"><input type="checkbox" data-cat="${i}" ${hidden.has(i)?'':'checked'}><span>${esc(n)}</span></label>`).join('');
   const r=span(t-7*D,t+30*D,true).filter(o=>o.ev.kind==='reminder'&&(!o.done||o.s>=t)).sort((x,y)=>x.s-y.s),seen=new Set,l=r.filter(o=>o.ev.repeat==='none'||(!seen.has(o.ev.id)&&o.s>=t&&seen.add(o.ev.id))).slice(0,8);
-  $('rems').innerHTML=l.length?l.map(o=>`<div class="row c${o.ev.cat}"><input type="checkbox" data-done="${esc(o.k)}" ${o.done?'checked':''} ${canEdit?'':'disabled'} aria-label="Done: ${esc(o.ev.title)}"><button data-k="${esc(o.k)}" style="text-align:start">${esc(o.ev.title)}<small>${esc(fD(o.s)+', '+fT(o.s))}</small></button></div>`).join(''):'<p style="margin:0;color:var(--soft)">None coming up.</p>';
+  $('rems').innerHTML=l.length?l.map(o=>`<div class="row c${o.ev.cat}"><input type="checkbox" data-done="${esc(o.k)}" ${o.done?'checked':''} ${canEdit?'':'disabled'} aria-label="Done: ${esc(o.ev.title)}"><button data-k="${esc(o.k)}" style="text-align:start">${named(o.ev)}<small>${esc(fD(o.s)+', '+fT(o.s))}</small></button></div>`).join(''):'<p style="margin:0;color:var(--soft)">None coming up.</p>';
 }
 function note(){
   const n=$('note');let h='';
@@ -171,19 +194,35 @@ const at=o=>({start:iso(o.s),end:iso(o.ev.allDay?o.e-D:o.e)});
 /* ---------- editor ---------- */
 const kind=()=>document.querySelector('[name=kind]:checked').value;
 function shape(){const r=kind()==='reminder',ad=!r&&$('f-allday').checked;$('f-adrow').hidden=$('f-endrow').hidden=$('f-plw').hidden=r;$('f-stw').hidden=$('f-etw').hidden=ad;$('f-sl').textContent=r?'Date':'Starts';$('f-unw').hidden=$('f-rep').value==='none';$('f-head').textContent=(dlg?.k?'Edit ':'New ')+(r?'reminder':'event')}
-const fv=()=>({kind:kind(),title:$('f-title').value,allDay:$('f-allday').checked,sd:$('f-sd').value,st:$('f-st').value,ed:$('f-ed').value,et:$('f-et').value,rep:$('f-rep').value,un:$('f-un').value,al:$('f-al').value,cat:+(document.querySelector('[name=cat]:checked')?.value||0),pl:$('f-pl').value,no:$('f-no').value});
+/* icon picker */
+function setIcon(v){const b=$('f-icon');b.dataset.v=v||'';b.textContent=v||'Icon';b.classList.toggle('has',!!v);b.setAttribute('aria-label',v?`Icon ${v}, change`:'Add an icon')}
+function icons(open){$('f-icons').hidden=!open;$('f-icon').setAttribute('aria-expanded',open);if(open){$('f-iq').value='';drawIcons();$('f-iq').focus()}}
+function drawIcons(){
+  const raw=$('f-iq').value.trim(),q=raw.toLowerCase().split(/\s+/).filter(Boolean),all=Object.values(ICONS).flat(),cur=$('f-icon').dataset.v;
+  const grid=(t,l)=>l.length?`<h3>${esc(t)}</h3><div class="ig">${l.map(([e,w])=>`<button type="button" data-i="${e}" title="${esc(w.split(' ')[0])}" aria-label="${esc(w||'Your emoji')}" aria-pressed="${e===cur}">${e}</button>`).join('')}</div>`:'';
+  let h;
+  if(isIcon(raw))h=grid('Your emoji',[[esc(raw),'']]);
+  else if(q.length)h=grid('Matches',all.filter(([,w])=>q.every(x=>(' '+w).includes(' '+x))))||'<p>No match. Try another word, or paste any emoji here.</p>';
+  else{const words=$('f-title').value.toLowerCase().split(/[^a-z]+/).filter(x=>x.length>2),fit=all.filter(([,w])=>w.split(' ').some(x=>words.some(y=>x===y||x+'s'===y||y+'s'===x))).slice(0,8);h=grid('Suggested',fit)+Object.entries(ICONS).map(([n,l])=>grid(n,l)).join('')}
+  $('f-ig').innerHTML=h;$('f-ig').scrollTop=0;
+}
+$('f-icon').onclick=()=>icons($('f-icons').hidden);$('f-iq').oninput=drawIcons;
+$('f-iq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('f-ig').querySelector('button')?.click()}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();icons(false);$('f-icon').focus()}};
+$('f-ig').onclick=e=>{const b=e.target.closest('[data-i]');if(b){setIcon(b.dataset.i);icons(false);$('f-icon').focus()}};
+$('f-noicon').onclick=()=>{setIcon('');icons(false);$('f-icon').focus()};
+const fv=()=>({kind:kind(),title:$('f-title').value,icon:$('f-icon').dataset.v||'',allDay:$('f-allday').checked,sd:$('f-sd').value,st:$('f-st').value,ed:$('f-ed').value,et:$('f-et').value,rep:$('f-rep').value,un:$('f-un').value,al:$('f-al').value,cat:+(document.querySelector('[name=cat]:checked')?.value||0),pl:$('f-pl').value,no:$('f-no').value});
 function fill(v,k){
   dlg={k,span:0};document.querySelector(`[name=kind][value=${v.kind}]`).checked=true;
   $('f-cats').innerHTML='<legend hidden>Calendar</legend>'+set.cats.map((n,i)=>`<label class="c c${i}"><input type="radio" name="cat" value="${i}" ${i===v.cat?'checked':''}>${esc(n)}</label>`).join('');
   for(const[i,x]of[['title',v.title],['sd',v.sd],['st',v.st],['ed',v.ed],['et',v.et],['rep',v.rep],['un',v.un],['al',v.al],['pl',v.pl],['no',v.no]])$('f-'+i).value=x;
-  $('f-allday').checked=v.allDay;$('f-del').hidden=!k;$('f-err').hidden=true;shape();gap();$('edit').open||$('edit').showModal();$('f-title').focus();
+  setIcon(v.icon);icons(false);$('f-allday').checked=v.allDay;$('f-del').hidden=!k;$('f-err').hidden=true;shape();gap();$('edit').open||$('edit').showModal();$('f-title').focus();
 }
 const ts=(d,t)=>d?parse(d+'T'+(t||'00:00')):NaN,gap=()=>{dlg.span=Math.max(0,ts($('f-ed').value,$('f-et').value)-ts($('f-sd').value,$('f-st').value))||0};
-function create(s,e,ad=false,kd='event'){if(!canEdit)return;fill({kind:kd,title:'',allDay:ad,sd:key(s),st:ad?'09:00':iso(s).slice(11),ed:key(e),et:ad?'10:00':iso(e).slice(11),rep:'none',un:'',al:kd==='reminder'?'0':'10',cat:Math.min(load('cat',0)|0,DEF.cats.length-1),pl:'',no:''})}
+function create(s,e,ad=false,kd='event'){if(!canEdit)return;fill({kind:kd,title:'',icon:'',allDay:ad,sd:key(s),st:ad?'09:00':iso(s).slice(11),ed:key(e),et:ad?'10:00':iso(e).slice(11),rep:'none',un:'',al:kd==='reminder'?'0':'10',cat:Math.min(load('cat',0)|0,DEF.cats.length-1),pl:'',no:''})}
 function open(k){
   const o=find(k),e=o?.ev;if(!o)return;$('side').classList.remove('open');
-  if(canEdit){const p=at(o);return fill({kind:e.kind,title:e.title,allDay:e.allDay,sd:p.start.slice(0,10),st:e.allDay?'09:00':p.start.slice(11),ed:p.end.slice(0,10),et:e.allDay?'10:00':p.end.slice(11),rep:e.repeat,un:e.until,al:[-1,0,5,10,15,30,60,1440].includes(e.alert)?String(e.alert):'-1',cat:e.cat,pl:e.place,no:e.notes},k)}
-  $('info-b').innerHTML=`<h2>${esc(e.title)}</h2><p>${esc(fDL(o.s))}\n${esc(when(o))}${e.repeat!=='none'?'\n'+esc($('f-rep').querySelector(`[value=${e.repeat}]`).textContent):''}</p>${e.place?`<p>${esc(e.place)}</p>`:''}${e.notes?`<p>${esc(e.notes)}</p>`:''}<p>${esc(set.cats[e.cat])}</p><div class="foot"><button class="btn" data-close>Close</button></div>`;$('info').showModal();
+  if(canEdit){const p=at(o);return fill({kind:e.kind,title:e.title,icon:e.icon,allDay:e.allDay,sd:p.start.slice(0,10),st:e.allDay?'09:00':p.start.slice(11),ed:p.end.slice(0,10),et:e.allDay?'10:00':p.end.slice(11),rep:e.repeat,un:e.until,al:[-1,0,5,10,15,30,60,1440].includes(e.alert)?String(e.alert):'-1',cat:e.cat,pl:e.place,no:e.notes},k)}
+  $('info-b').innerHTML=`<h2>${named(e)}</h2><p>${esc(fDL(o.s))}\n${esc(when(o))}${e.repeat!=='none'?'\n'+esc($('f-rep').querySelector(`[value=${e.repeat}]`).textContent):''}</p>${e.place?`<p>${esc(e.place)}</p>`:''}${e.notes?`<p>${esc(e.notes)}</p>`:''}<p>${esc(set.cats[e.cat])}</p><div class="foot"><button class="btn" data-close>Close</button></div>`;$('info').showModal();
 }
 $('form').onsubmit=async ev=>{
   ev.preventDefault();const v=fv(),bad=m=>{$('f-err').textContent=m;$('f-err').hidden=false},r=v.kind==='reminder',ad=v.allDay&&!r;
@@ -192,7 +231,7 @@ $('form').onsubmit=async ev=>{
   if(isNaN(s)||isNaN(e)||(!ad&&!v.st))return bad('Fill in the dates and times.');
   if(e<s||(!r&&!ad&&e===s))return bad('The end has to come after the start.');
   if(v.rep!=='none'&&v.un&&v.un<v.sd)return bad('The repeat ends before it starts.');
-  const old=dlg.k&&find(dlg.k),data={kind:v.kind,title:v.title.trim(),start:iso(s),end:iso(e),allDay:ad,cat:v.cat,place:r?'':v.pl.trim(),notes:v.no.trim(),repeat:v.rep,until:v.rep==='none'?'':v.un,ex:old?old.ev.ex:[],done:old?old.ev.done:[],alert:+v.al};
+  const old=dlg.k&&find(dlg.k),data={kind:v.kind,title:v.title.trim(),icon:v.icon,start:iso(s),end:iso(e),allDay:ad,cat:v.cat,place:r?'':v.pl.trim(),notes:v.no.trim(),repeat:v.rep,until:v.rep==='none'?'':v.un,ex:old?old.ev.ex:[],done:old?old.ev.done:[],alert:+v.al};
   if(dlg.k&&!old)return bad('Someone else just deleted this one. Copy anything you need, then press Cancel.');
   save('cat',v.cat);const b=ev.submitter;if(b)b.disabled=true;
   const ok=old?await change(old,data,`Saved “${data.title}”.`,old.ev.repeat!==v.rep||old.ev.until!==data.until?'all':''):await commit([{id:newId(),data}],`Added “${data.title}”.`);
@@ -201,7 +240,7 @@ $('form').onsubmit=async ev=>{
 $('form').oninput=e=>{const i=e.target.id;
   if((i==='f-sd'||i==='f-st')&&dlg){const s=ts($('f-sd').value,$('f-st').value);if(!isNaN(s)){const n=iso(s+dlg.span);$('f-ed').value=n.slice(0,10);$('f-et').value=n.slice(11)}}
   if(i==='f-ed'||i==='f-et')gap();if(e.target.name==='kind'&&e.target.value==='reminder'&&!dlg.k)$('f-al').value='0';shape()};
-$('f-cancel').onclick=()=>$('edit').close();$('edit').onclose=()=>{dlg=null};
+$('f-cancel').onclick=()=>$('edit').close();$('edit').onclose=()=>{if(!$('edit').open)dlg=null};
 $('f-del').onclick=async()=>{const o=dlg?.k&&find(dlg.k);if(!o||await remove(o))$('edit').close()};
 $('info').onclick=e=>{if(e.target.closest('[data-close]')||e.target===$('info'))$('info').close()};
 
@@ -209,10 +248,11 @@ $('info').onclick=e=>{if(e.target.closest('[data-close]')||e.target===$('info'))
 $('prefs').onclick=()=>{
   $('s-name').value=set.name;$('s-del').hidden=role!=='owner';const z=set.tz||Intl.DateTimeFormat().resolvedOptions().timeZone,all=new Set([z,...(Intl.supportedValuesOf?.('timeZone')||[])]);
   $('s-tz').innerHTML=[...all].sort().map(x=>`<option ${x===z?'selected':''}>${esc(x)}</option>`).join('');$('s-ws').value=set.weekStart;
-  $('s-cats').innerHTML=set.cats.map((n,i)=>`<label class="f">Category ${i+1}<input id="s-c${i}" maxlength="30" value="${esc(n)}" style="border-inline-start:8px solid var(--c${i})"></label>`).join('');$('setup').showModal();
+  $('s-cats').innerHTML=set.cats.map((n,i)=>`<div class="catrow"><label class="f">Category ${i+1}<input id="s-c${i}" maxlength="30" value="${esc(n)}"></label><input type="color" id="s-k${i}" value="${set.catColors[i]}" aria-label="Color for category ${i+1}"></div>`).join('');
+  const look=()=>paint($('s-color').value,DEF.cats.map((_,i)=>$('s-k'+i).value));picker('s',set.color,look);$('s-cats').oninput=e=>e.target.type==='color'&&look();$('setup').showModal();
 };
-$('s-cancel').onclick=()=>$('setup').close();
-$('sform').onsubmit=async e=>{e.preventDefault();try{await sent(db.doc('calendars/'+code).set({owner:calOwner,name:$('s-name').value.trim()||DEF.name,tz:$('s-tz').value,weekStart:+$('s-ws').value,cats:DEF.cats.map((d,i)=>$('s-c'+i).value.trim()||d)}));$('setup').close();toast('Settings saved.')}catch(x){console.error(x);toast('Settings were not saved. Try again.')}};
+$('s-cancel').onclick=()=>$('setup').close();$('setup').onclose=()=>$('setup').open||paint();
+$('sform').onsubmit=async e=>{e.preventDefault();try{await sent(db.doc('calendars/'+code).set({owner:calOwner,name:$('s-name').value.trim()||DEF.name,tz:$('s-tz').value,weekStart:+$('s-ws').value,cats:DEF.cats.map((d,i)=>$('s-c'+i).value.trim()||d),color:$('s-color').value,catColors:DEF.cats.map((_,i)=>$('s-k'+i).value)}));$('setup').close();toast('Settings saved.')}catch(x){console.error(x);toast(/permission/.test(x?.code)?'Not saved. Publish the new firestore.rules in Firebase, then try again.':'Settings were not saved. Try again.')}};
 
 /* ---------- toasts, alerts ---------- */
 let last;
@@ -226,10 +266,10 @@ function chime(){try{audio??=new AudioContext;audio.resume();[660,880].forEach((
 function ring(o){
   const t=document.createElement('div');t.className=`toast alert c${o.ev.cat}`;t.setAttribute('role','alert');
   const mins=Math.round((o.s-now())/MIN),w=o.ev.allDay?fD(o.s):mins>=60?`${day(o.s)===day(now())?'Today':fD(o.s)}, ${fT(o.s)}`:mins>0?`In ${mins} minute${mins>1?'s':''}, ${fT(o.s)}`:`Now, ${fT(o.s)}`;
-  t.innerHTML=`<p><b>${esc(o.ev.title)}</b>${esc(w)}${o.ev.place?', '+esc(o.ev.place):''}</p>${canEdit&&o.ev.kind==='reminder'?'<button data-x="done">Mark done</button>':''}<button data-x="later">In 10 minutes</button><button data-x="">Dismiss</button>`;
+  t.innerHTML=`<p><b>${named(o.ev)}</b>${esc(w)}${o.ev.place?', '+esc(o.ev.place):''}</p>${canEdit&&o.ev.kind==='reminder'?'<button data-x="done">Mark done</button>':''}<button data-x="later">In 10 minutes</button><button data-x="">Dismiss</button>`;
   t.onclick=e=>{const b=e.target.closest('button');if(!b)return;t.remove();if(b.dataset.x==='later')setTimeout(()=>{const n=find(o.k);if(n&&!n.done)ring(n)},10*MIN);if(b.dataset.x==='done'){const n=find(o.k);n&&tick(n,true)}};
   $('toasts').append(t);if(view==='display')setTimeout(()=>t.remove(),5*MIN);
-  if($('sound').checked){chime();notify(o.ev.title,w)}
+  if($('sound').checked){chime();notify((o.ev.icon?o.ev.icon+' ':'')+o.ev.title,w)}
 }
 let was=0,minute=-1;
 function beat(){
@@ -352,23 +392,23 @@ function reset(){
   calStops.forEach(f=>f());calStops=[];clearTimeout(slow);document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelectorAll('.toast.alert').forEach(t=>t.remove());
   code='';calOwner='';evs=new Map;set={...DEF};undos=[];fresh.clear();ready=live=false;trouble='';query=$('q').value='';was=0;scrollY=null;$('view').dataset.mode='';
 }
-function leave(){reset();view='';access();awake(false);home()}
+function leave(){reset();view='';paint();access();awake(false);home()}
 function openCal(c,v){
-  reset();code=c;const saved=load('view','');view=VIEWS.includes(v)?v:VIEWS.includes(saved)&&saved!=='display'?saved:innerWidth<640?'list':'week';cur=day(now());
+  reset();code=c;set.color=hex(recent().find(x=>x.code===c)?.color,hex(load('color',''),DEF.color));paint();const saved=load('view','');view=VIEWS.includes(v)?v:VIEWS.includes(saved)&&saved!=='display'?saved:innerWidth<640?'list':'week';cur=day(now());
   slow=setTimeout(()=>{if(!live){trouble='Can’t reach the calendar yet. Still trying.';render()}},10000);
   const dead=e=>{if(code!==c)return;console.error(e);clearTimeout(slow);live=false;trouble=/permission/.test(e?.code)?'Firebase is blocking access. Publish the new firestore.rules in Firebase.':'The connection was lost. Reload to get the latest.';render()};
   access();render();
   calStops.push(db.doc('calendars/'+c).onSnapshot(q=>{
     if(code!==c)return;const d=q.data();
     if(!d){if(q.metadata.fromCache)return;forget(c);location.hash='';toast('There’s no calendar with that code. It may have been deleted.');return}
-    const tz=set.tz;set={name:String(d.name||DEF.name).slice(0,60),tz:typeof d.tz==='string'?d.tz:'',weekStart:d.weekStart===1?1:0,cats:DEF.cats.map((n,i)=>String(d.cats?.[i]||n))};
+    const tz=set.tz;set={name:String(d.name||DEF.name).slice(0,60),tz:typeof d.tz==='string'?d.tz:'',weekStart:d.weekStart===1?1:0,cats:DEF.cats.map((n,i)=>String(d.cats?.[i]||n)),color:hex(d.color,DEF.color),catColors:DEF.catColors.map((c,i)=>hex(d.catColors?.[i],c))};if(!$('setup').open)paint();
     if(tz!==set.tz){cur=day(now());was=0}
-    names.set(c,set.name);save('recent',[{code:c,name:set.name},...recent().filter(x=>x.code!==c)].slice(0,8));
+    names.set(c,set.name);const r0=recent()[0];if(r0?.code!==c||r0.name!==set.name||r0.color!==set.color)save('recent',[{code:c,name:set.name,color:set.color},...recent().filter(x=>x.code!==c)].slice(0,8));
     calOwner=String(d.owner||'');access();render();
   },dead));
   calStops.push(db.collection('calendars/'+c+'/events').onSnapshot(q=>{
     if(code!==c)return;const next=new Map;for(const x of q.docs){const e=norm(x.id,x.data());if(e)next.set(x.id,e)}
-    if(live)for(const[id,e]of next){const o=evs.get(id);if(!o)fresh.set(id,{word:'New',till:Date.now()+5*MIN});else if(['start','end','place','title','repeat'].some(k=>o[k]!==e[k]))fresh.set(id,{word:'Changed',till:Date.now()+5*MIN})}
+    if(live)for(const[id,e]of next){const o=evs.get(id);if(!o)fresh.set(id,{word:'New',till:Date.now()+5*MIN});else if(['start','end','place','title','repeat','icon'].some(k=>o[k]!==e[k]))fresh.set(id,{word:'Changed',till:Date.now()+5*MIN})}
     evs=next;if(!q.metadata.fromCache){live=true;clearTimeout(slow);if(navigator.onLine)trouble=''}
     if(live||q.docs.length)ready=true;render();
   },dead));
@@ -386,6 +426,8 @@ function home(){
 $('home').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='h-new')signIn('new');else if(b.id==='h-join'){$('j-err').hidden=true;$('j-code').value='';$('join').showModal();$('j-code').focus()}
   else if(b.dataset.open)enter(b.dataset.open);else if(b.dataset.forget){forget(b.dataset.forget);home()}};
+$('h-look').onclick=()=>{picker('l',hex(load('color',''),DEF.color),()=>paint($('l-color').value));$('look').showModal()};
+$('l-cancel').onclick=()=>$('look').close();$('look').onclose=()=>$('look').open||paint();$('lform').onsubmit=()=>save('color',$('l-color').value);
 $('j-code').oninput=e=>{const c=clean(e.target.value).slice(0,LEN);e.target.value=c.length>4?pretty(c):c};
 $('j-cancel').onclick=()=>$('join').close();
 $('jform').onsubmit=async e=>{
@@ -395,7 +437,7 @@ $('jform').onsubmit=async e=>{
 };
 async function make(name){
   const c=newCode();
-  await must(db.doc('calendars/'+c).set({name:name.slice(0,60),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,weekStart:0,cats:DEF.cats,owner:who.uid}));
+  await must(db.doc('calendars/'+c).set({name:name.slice(0,60),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,weekStart:0,cats:DEF.cats,color:hex(load('color',''),DEF.color),catColors:DEF.catColors,owner:who.uid}));
   names.set(c,name);await must(db.doc(`users/${who.uid}/calendars/${c}`).set({added:Date.now()})).catch(console.error);
   enter(c);return c;
 }
@@ -439,7 +481,7 @@ $('aform').onsubmit=async e=>{
   $('a-go').disabled=false;
 };
 $('a-swap').onclick=()=>{if(mode==='in')signIn(after==='new'?'new':code?'up':'new');else{const n=mode==='new';signIn('in');after=n?'new':''}};
-$('a-cancel').onclick=()=>$('auth').close();$('auth').onclose=()=>{$('a-pass').value='';after=''};
+$('a-cancel').onclick=()=>$('auth').close();$('auth').onclose=()=>{if($('auth').open)return;$('a-pass').value='';after=''};
 $('a-forgot').onclick=async()=>{const m=$('a-email').value.trim();if(!m)return aerr('Enter your email first.');try{await auth.reset(m);$('auth').close();toast('If that email has an account, a reset link is on its way.')}catch(x){console.error(x);aerr(authErr(x))}};
 
 function account(){
@@ -448,7 +490,7 @@ function account(){
   $('me-b').innerHTML=`<h2>Account</h2><p>${esc(who?.email)}${say?'\n'+say:''}</p>${role==='none'&&code?'<div><button class="btn main" data-askedit>Ask to edit</button></div>':''}${own?`<div><b>Other admins</b>${people.length?[...people].sort((a,b)=>ord.indexOf(a.role)-ord.indexOf(b.role)).map(p=>`<div class="person"><span>${esc(p.email)}<small>${word[p.role]||''}</small></span>${p.role!=='admin'?`<button class="btn main" data-role="admin" data-u="${esc(p.id)}">${p.role==='pending'?'Approve':'Allow'}</button>`:''}${p.role!=='removed'?`<button class="btn" data-role="removed" data-u="${esc(p.id)}">${p.role==='pending'?'Decline':'Remove'}</button>`:''}</div>`).join(''):'<p>Nobody else yet. To add one, send them the code. They open the calendar, sign in, and press Ask to edit under Account.</p>'}${people.some(p=>p.role==='pending')?'<p><small>Only approve people who told you they asked. Email addresses aren’t checked.</small></p>':''}</div>`:''}<div class="foot"><button class="btn l" data-out>Sign out</button><button class="btn main" data-close>Close</button></div>`;
   $('me').open||$('me').showModal();$('me').dataset.k='acct';
 }
-$('me').onclose=()=>{$('me').dataset.k=''};
+$('me').onclose=()=>{if(!$('me').open)$('me').dataset.k=''};
 $('me').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;if('close'in d)return $('me').close();
   if(d.copy){try{await navigator.clipboard.writeText(d.copy);b.textContent='Copied'}catch{b.textContent=d.copy}return}
@@ -484,7 +526,7 @@ function start(){
     document.body.innerHTML='<main class="setup"><h1>Almost there: connect your database</h1><p>The site is up, but it has nowhere to keep events yet. Follow step 1 in README.md, then paste your Firebase values into <b>firebase-config.js</b> and reload.</p></main>';return;
   }
   ({db,auth}=connect(firebaseConfig));
-  route();addEventListener('hashchange',route);setInterval(beat,5000);auth.onChange(signedIn);
+  paint();route();addEventListener('hashchange',route);setInterval(beat,5000);auth.onChange(signedIn);
   addEventListener('offline',()=>{trouble='Offline. This may be out of date.';render()});addEventListener('online',()=>{trouble='';render()});
 }
 start();
