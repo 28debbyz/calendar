@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function ownerPath() { return /databases/$(database)/documents/config/owner; }
+    function memberPath() { return /databases/$(database)/documents/members/$(request.auth.uid); }
+    function isOwner() {
+      return signedIn() && exists(ownerPath()) && get(ownerPath()).data.uid == request.auth.uid;
+    }
+    function isAdmin() {
+      return isOwner() || (signedIn() && exists(memberPath()) && get(memberPath()).data.role == 'admin');
+    }
+    function validEvent(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 140
+        && d.start is string && d.start.size() == 16
+        && d.end is string && d.end.size() == 16
+        && d.notes is string && d.notes.size() <= 2000
+        && d.place is string && d.place.size() <= 140;
+    }
+
+    // Anyone with the link can see the calendar. Only admins change it.
+    match /events/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validEvent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    match /settings/main {
+      allow read: if true;
+      allow create, update: if isAdmin();
+    }
+
+    // The first account claims the calendar. After that nobody can change the owner here.
+    match /config/owner {
+      allow get: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Everyone after that asks, and only the owner can say yes.
+    match /members/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'role'])
+        && request.resource.data.role == 'pending'
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if isOwner()
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role in ['admin', 'removed'];
+    }
+  }
+}

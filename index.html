@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared calendar</title>
+<meta name="description" content="A shared calendar with a live display.">
+<meta name="theme-color" content="#cf2217">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/192.png">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button id="menu" aria-label="Show side panel" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <h1 id="name">Shared calendar</h1>
+  <div class="nav"><button id="today">Today</button><button id="prev" aria-label="Previous"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="next" aria-label="Next"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div id="period" aria-live="polite"></div>
+  <nav id="views" aria-label="View"><button data-v="day">Day</button><button data-v="week">Week</button><button data-v="month">Month</button><button data-v="list">List</button><button data-v="display">Display</button></nav>
+  <input id="q" type="search" placeholder="Search" aria-label="Search events">
+  <button id="new" hidden>New</button>
+  <button id="acct" data-auth>Sign in</button>
+</header>
+<div id="note" role="status" hidden></div>
+
+<div id="mid">
+  <aside id="side" aria-label="Side panel">
+    <div id="mini"></div>
+    <h2>Calendars</h2><div id="cats"></div>
+    <h2>Reminders</h2><div id="rems"></div>
+    <h2>This device</h2>
+    <label class="row"><input type="checkbox" id="sound"><span>Alert sound and pop-ups</span></label>
+    <button class="btn" id="install" hidden>Install as app</button>
+    <button class="btn" id="copy">Copy display link</button>
+    <button class="btn" id="prefs" hidden>Calendar settings</button>
+  </aside>
+  <main id="view" tabindex="-1"><div class="empty"><strong>Opening the calendar</strong></div></main>
+</div>
+
+<div id="wall" hidden></div>
+
+<dialog id="edit"><form id="form" method="dialog" novalidate>
+  <h2 id="f-head">New event</h2>
+  <fieldset class="seg" id="f-kinds"><legend hidden>Type</legend><label><input type="radio" name="kind" value="event" checked>Event</label><label><input type="radio" name="kind" value="reminder">Reminder</label></fieldset>
+  <label class="f">Title<input id="f-title" maxlength="140" autocomplete="off"></label>
+  <label class="row" id="f-adrow"><input type="checkbox" id="f-allday"><span>All day</span></label>
+  <div class="two"><label class="f"><span id="f-sl">Starts</span><input type="date" id="f-sd"></label><label class="f" id="f-stw">Time<input type="time" id="f-st"></label></div>
+  <div class="two" id="f-endrow"><label class="f">Ends<input type="date" id="f-ed"></label><label class="f" id="f-etw">Time<input type="time" id="f-et"></label></div>
+  <div class="two"><label class="f">Repeat<select id="f-rep"><option value="none">Doesn't repeat</option><option value="day">Every day</option><option value="weekday">Every weekday</option><option value="week">Every week</option><option value="month">Every month</option><option value="year">Every year</option></select></label><label class="f" id="f-unw">Until (optional)<input type="date" id="f-un"></label></div>
+  <label class="f">Alert<select id="f-al"><option value="-1">No alert</option><option value="0">At the time</option><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label>
+  <fieldset class="seg" id="f-cats"></fieldset>
+  <label class="f" id="f-plw">Place<input id="f-pl" maxlength="140"></label>
+  <label class="f">Notes<textarea id="f-no" maxlength="2000"></textarea></label>
+  <p class="err" id="f-err" role="alert" hidden></p>
+  <div class="foot"><button type="button" class="btn l" id="f-del">Delete</button><button type="button" class="btn" id="f-cancel">Cancel</button><button class="btn main">Save</button></div>
+</form></dialog>
+<dialog id="info"><div class="pad" id="info-b"></div></dialog>
+<dialog id="ask"><div class="pad"><h2 id="ask-h"></h2><p>This one repeats.</p><div class="foot"><button class="btn l" data-a="">Cancel</button><button class="btn" data-a="one">Only this one</button><button class="btn main" data-a="all">The whole series</button></div></div></dialog>
+<dialog id="setup"><form id="sform" method="dialog">
+  <h2>Calendar settings</h2>
+  <label class="f">Name<input id="s-name" maxlength="60"></label>
+  <div class="two"><label class="f">Time zone<select id="s-tz"></select></label><label class="f">Week starts on<select id="s-ws"><option value="0">Sunday</option><option value="1">Monday</option></select></label></div>
+  <div class="two" id="s-cats"></div>
+  <div class="foot"><button type="button" class="btn" id="s-cancel">Cancel</button><button class="btn main">Save</button></div>
+</form></dialog>
+<dialog id="auth"><form id="aform" method="dialog" novalidate>
+  <h2 id="a-head">Admin sign in</h2>
+  <p id="a-sub" style="margin:0"></p>
+  <label class="f">Email<input type="email" id="a-email" autocomplete="username"></label>
+  <label class="f">Password<input type="password" id="a-pass" autocomplete="current-password"></label>
+  <p class="err" id="a-err" role="alert" hidden></p>
+  <div class="foot"><button type="button" class="btn l" id="a-swap">Create account</button><button type="button" class="btn" id="a-cancel">Cancel</button><button class="btn main" id="a-go">Sign in</button></div>
+  <button type="button" id="a-forgot" class="link">Forgot your password?</button>
+</form></dialog>
+<dialog id="me"><div class="pad" id="me-b"></div></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
